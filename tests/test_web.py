@@ -95,3 +95,12 @@ def test_robot_pc_end_to_end(app, client, s, monkeypatch):
         assert not w.step() and w.control.paused       # 画面の一時停止がロボットPCに届く
     finally:
         server.shutdown()
+
+
+def test_token_with_spaces_from_paste(tmp_path, s):
+    """Railway に貼り付けたとき前後に空白・改行が入っても合言葉が一致する。"""
+    app = create_app(replace(s, db_path=str(tmp_path / "y.db")),
+                     env={"KINLETTER_PASSWORD": " pw\n", "KINLETTER_ROBOT_TOKEN": f" {TOKEN}\r\n"})
+    c = app.test_client()
+    assert c.post("/api/robot/claim", headers={"Authorization": f"Bearer {TOKEN}"}).status_code == 200
+    assert c.post("/login", data={"name": "田中", "password": "pw"}).headers["Location"] == "/"

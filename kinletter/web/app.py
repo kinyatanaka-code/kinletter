@@ -36,8 +36,8 @@ ONLINE_SECONDS = 90          # この秒数以内に連絡があればロボッ�
 def create_app(settings: Settings | None = None, env: dict | None = None) -> Flask:
     env = os.environ if env is None else env
     base = settings or load_settings()
-    password = env.get("KINLETTER_PASSWORD", "")
-    robot_token = env.get("KINLETTER_ROBOT_TOKEN", "")
+    password = env.get("KINLETTER_PASSWORD", "").strip()          # 貼り付けで混ざる前後の空白・改行は無視
+    robot_token = env.get("KINLETTER_ROBOT_TOKEN", "").strip()
     if not password or not robot_token:
         raise RuntimeError("KINLETTER_PASSWORD と KINLETTER_ROBOT_TOKEN を設定してください")
 
@@ -80,7 +80,7 @@ def create_app(settings: Settings | None = None, env: dict | None = None) -> Fla
     @app.post("/login")
     def login():
         name = (request.form.get("name") or "").strip()[:30]
-        ok = hmac.compare_digest((request.form.get("password") or "").encode(), password.encode())
+        ok = hmac.compare_digest((request.form.get("password") or "").strip().encode(), password.encode())
         if not ok or not name:
             return redirect("/login?error=1")
         session.permanent = True
