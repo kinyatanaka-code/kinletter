@@ -29,7 +29,7 @@
 ランダム文字列の作り方（どのPCでも）: `python -c "import secrets; print(secrets.token_urlsafe(32))"`
 
 4. 「Settings」→「Networking」→「Generate Domain」で URL を作る（例 `https://kinletter-production.up.railway.app`）
-5. その URL を開き、名前と合言葉で入れれば完成
+5. その URL を開き、合言葉で入れれば完成
 
 ## 2. ロボットPCをクラウドにつなぐ（最初の1回）
 
