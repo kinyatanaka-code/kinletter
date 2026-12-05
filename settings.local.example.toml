@@ -1,0 +1,9 @@
+# ロボットPCだけの設定。このファイルを settings.local.toml という名前でコピーして使う（git には入らない）
+# 合言葉は secrets/robot_token.txt に1行で書く（Railway の KINLETTER_ROBOT_TOKEN と同じもの）
+
+[operation]
+queue = "http"                                    # クラウドの操作画面から仕事を取ってくる
+server_url = "https://kinletter-production.up.railway.app"   # ← Railway の URL に書き換える
+
+[machine]
+port = "auto"                                     # 見つからないときだけ "COM3" などに

@@ -1,0 +1,26 @@
+# kinletter の設定（人が編集するのはこのファイルだけ）
+# 書いていない項目は kinletter/settings.py の既定値（ポニーで実機確定した値）になる。
+# 校正で変わる値（枠・ペン高さ・罫線・傾き）は calibration.json 側が優先。
+# セクション名は見出しなので、キーはどのセクションに書いても同じ意味。
+
+[machine]
+port = "auto"            # 見つからないときだけ "COM5" のように固定
+baud = 115200
+
+[pen]
+pen_feed = 8000          # ペン上下の速さ。ペン先が跳ねてかすれるなら下げる
+feed = 6000              # 描画の速さ
+travel_feed = 0          # 0=最高速。列の頭が1列ごとに下がる（脱調）なら 3000 などを入れる
+
+[letter]
+fit_h_max = 7.5          # 自動で試す最大の文字高さ(mm)
+fit_h_min = 5.0          # これ未満にはしない（収まらなければ書かずにエラー）
+sender = "株式会社ネオキャリア"
+
+[operation]
+confirm_each_sheet = true   # 1枚書くごとに next（紙交換の合図）を待つ
+queue = "sqlite"            # 5人で共有するときは "sheets" にして sheets_id を入れる
+sheets_id = ""
+
+[ai]
+ai_model = "claude-sonnet-5-5"

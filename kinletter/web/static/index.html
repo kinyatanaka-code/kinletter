@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kinletter 手紙マシン</title>
+<link rel="icon" href="/static/icon.svg">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="brand-mark">筆</span><span>kinletter<small>手紙マシン</small></span></div>
+  <div class="spacer"></div>
+  <button class="pill" id="robotPill" data-go="robot"><span class="dot" id="robotDot"></span><span id="robotText">確認中…</span></button>
+  <span class="who" id="who"></span>
+  <form method="post" action="/logout"><button class="linkbtn">ログアウト</button></form>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab" role="tab" data-tab="compose" aria-selected="true">手紙を作る</button>
+  <button class="tab" role="tab" data-tab="jobs">依頼の一覧<span class="count" id="countWaiting">0</span></button>
+  <button class="tab" role="tab" data-tab="robot">ロボット</button>
+</nav>
+
+<main>
+  <!-- ───────── 手紙を作る ───────── -->
+  <section id="tab-compose" class="compose">
+    <div class="card">
+      <div class="row">
+        <label>会社名<input id="company" placeholder="株式会社テスト"></label>
+        <label>宛名（氏名）<input id="recipient" placeholder="山田太郎"></label>
+      </div>
+      <p class="hint" style="margin:-8px 0 14px">氏名に「様」は自動で付きます。氏名が空なら「御中」。</p>
+
+      <div class="box" id="aiBox" hidden>
+        <div class="box-title">AI で主文の下書きを作る</div>
+        <input id="situation" placeholder="商談の状況（例：決裁前で止まっている。費用対効果を気にしている）">
+        <div class="actions"><button class="btn small" id="aiBtn">AI で作る</button></div>
+      </div>
+
+      <label>主文 <span class="counter" id="bodyCount">0字</span>
+        <textarea id="body" rows="7" placeholder="先日は貴重なお時間をいただき、誠にありがとうございました。…"></textarea>
+      </label>
+      <p class="hint" style="margin:-8px 0 14px">「さて、」から始まる本文だけ書きます。拝啓・時候の挨拶・末文・敬具・日付・差出人・宛名は自動で付きます。</p>
+
+      <div class="row">
+        <label>枚数<input id="copies" type="number" min="1" max="20" value="1"></label>
+        <label>改行
+          <span class="seg" style="display:flex">
+            <button type="button" data-mode="auto" aria-pressed="true">自動</button>
+            <button type="button" data-mode="manual" aria-pressed="false">自分で決める</button>
+          </span>
+        </label>
+      </div>
+
+      <div id="manualBox" class="box" hidden>
+        <div class="box-title">レイアウト（1行＝便箋の1列。右の列から順に）</div>
+        <textarea id="layout" class="mono" rows="10"></textarea>
+        <p class="hint">行頭の全角スペース＝1字下げ ／ 空行＝1列あける ／ 行頭の「＞」＝下揃え（敬具・差出人）</p>
+        <div class="row" style="align-items:end;margin-top:10px">
+          <label style="margin:0">文字の高さ(mm)<input id="h" type="number" step="0.1" placeholder="自動"></label>
+          <button class="btn small" id="fillLayout" type="button">自動の改行を下書きに入れる</button>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn" id="previewBtn">プレビュー</button>
+        <button class="btn primary" id="submitBtn">この手紙を依頼する</button>
+      </div>
+      <div class="msg" id="composeMsg"></div>
+    </div>
+
+    <div class="card preview">
+      <div class="pv-head">
+        <span class="pv-title">仕上がり</span>
+        <span class="pv-stats" id="pvStats"></span>
+      </div>
+      <ul class="problems" id="pvProblems" hidden></ul>
+      <div class="pv-paper" id="pvPaper">
+        <div class="pv-empty">主文を入れると、ロボットが書く線そのものがここに出ます。<br>枠と罫線にきちんと収まっているかを確かめてから依頼してください。</div>
+        <span class="pv-busy" id="pvBusy" hidden>計算中…</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────── 一覧 ───────── -->
+  <section id="tab-jobs" hidden>
+    <div class="list-head">
+      <div class="filters" id="filters">
+        <button data-f="active" aria-pressed="true">進行中</button>
+        <button data-f="done" aria-pressed="false">完了</button>
+        <button data-f="problem" aria-pressed="false">エラー・取り消し</button>
+        <button data-f="all" aria-pressed="false">すべて</button>
+      </div>
+    </div>
+    <div class="jobs" id="jobs"></div>
+  </section>
+
+  <!-- ───────── ロボット ───────── -->
+  <section id="tab-robot" class="robot" hidden>
+    <div class="card">
+      <h2>いまのロボット</h2>
+      <div class="state-big"><span class="dot" id="stDot"></span><span id="stText">—</span></div>
+      <div class="state-sub" id="stSub"></div>
+      <div class="callout" id="paperCallout" hidden>1枚書き終わりました。紙を新しい便箋に替え、ヘッドの位置を確かめてから「紙を替えた」を押してください。</div>
+      <div class="ctrl">
+        <button class="btn primary next" data-act="next">紙を替えた（次の1枚へ）</button>
+        <button class="btn" data-act="pause">一時停止</button>
+        <button class="btn" data-act="resume">再開</button>
+        <button class="btn danger" data-act="cancel" id="cancelBtn" style="grid-column:1/-1">いまの1通を中止</button>
+      </div>
+      <p class="hint">合図はロボットPCが次の区切り（数秒以内）で受け取ります。エラーで止まったときは、紙と機械を確かめてから「再開」。</p>
+    </div>
+    <div class="card">
+      <h2>書く前に（ロボットPCの前で）</h2>
+      <ol class="steps">
+        <li>便箋とペンをセットする</li>
+        <li>電源OFF → ヘッドを手で便箋の左下の角へ → 電源ON（ここが原点）</li>
+        <li>ロボットPCで <code>START.bat worker</code></li>
+      </ol>
+      <h2 style="margin-top:22px">ロボットPCの校正値</h2>
+      <dl class="kv" id="calib"><dt>受信</dt><dd>まだ届いていません</dd></dl>
+      <p class="hint">プレビューはこの値で配置しています（worker を起動すると送られてきます）。</p>
+    </div>
+  </section>
+</main>
+
+<div class="modal" id="modal" hidden>
+  <div class="card">
+    <div class="modal-head"><b id="modalTitle"></b><button class="btn small" id="modalClose">閉じる</button></div>
+    <ul class="problems" id="modalProblems" hidden></ul>
+    <div class="pv-paper" id="modalPaper"></div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

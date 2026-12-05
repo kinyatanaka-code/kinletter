@@ -1,0 +1,14 @@
+{
+  "pen_down_z": 9.0,
+  "pen_up_z": 5.8,
+  "frame_x0": 0.0,
+  "frame_y0": -4.94,
+  "frame_w": 121.0,
+  "frame_h": 181.0,
+  "text_dx": 0.0,
+  "text_dy": 0.0,
+  "rule_pitch": 8.75,
+  "skew_x": 0.0,
+  "skew_comp": 0.18,
+  "travel_feed": 0
+}

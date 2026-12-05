@@ -1,0 +1,270 @@
+// kinletter 操作画面
+const $ = (id) => document.getElementById(id);
+const STATUS = {
+  draft: "承認待ち", queued: "書き出し待ち", printing: "書いています",
+  done: "完了", error: "エラー", cancelled: "取り消し",
+};
+let me = {};
+let mode = "auto";
+let filter = "active";
+let jobs = [];
+
+async function api(path, body) {
+  const opt = body === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  };
+  const r = await fetch(path, opt);
+  if (r.status === 401) { location.href = "/login"; throw new Error("ログインしてください"); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error || `エラー（${r.status}）`); e.data = j; throw e; }
+  return j;
+}
+
+function toast(text) {
+  const t = $("toast");
+  t.textContent = text; t.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => (t.hidden = true), 2600);
+}
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// ───────── タブ ─────────
+function showTab(name) {
+  document.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === name));
+  ["compose", "jobs", "robot"].forEach((t) => ($(`tab-${t}`).hidden = t !== name));
+  if (name === "jobs") loadJobs();
+  if (name === "robot") loadRobot();
+}
+document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
+$("robotPill").addEventListener("click", () => showTab("robot"));
+
+// ───────── 手紙を作る ─────────
+function letterData() {
+  return {
+    company: $("company").value, recipient: $("recipient").value, body: $("body").value,
+    copies: $("copies").value, mode, layout: $("layout").value, h: $("h").value,
+  };
+}
+
+function renderPreview(pv, paper, problemsEl, statsEl) {
+  paper.querySelector(".pv-empty")?.remove();
+  paper.querySelector("svg")?.remove();
+  if (pv.svg) paper.insertAdjacentHTML("afterbegin", pv.svg);
+  const probs = pv.problems || [];
+  problemsEl.hidden = probs.length === 0;
+  problemsEl.innerHTML = probs.map((p) => `<li>${esc(p)}</li>`).join("");
+  if (statsEl) {
+    statsEl.textContent = pv.h ? `文字 ${pv.h}mm ・ ${pv.columns}列 ・ 線 ${pv.strokes}本` : "";
+  }
+}
+
+let pvSeq = 0;
+async function preview() {
+  const d = letterData();
+  if (!d.body.trim() && !(mode === "manual" && d.layout.trim())) return null;
+  const seq = ++pvSeq;
+  $("pvBusy").hidden = false;
+  try {
+    const pv = await api("/api/preview", d);
+    if (seq !== pvSeq) return null;           // 古い結果は捨てる
+    renderPreview(pv, $("pvPaper"), $("pvProblems"), $("pvStats"));
+    return pv;
+  } catch (e) {
+    $("composeMsg").className = "msg ng"; $("composeMsg").textContent = e.message;
+    return null;
+  } finally {
+    if (seq === pvSeq) $("pvBusy").hidden = true;
+  }
+}
+
+let pvTimer;
+function schedulePreview() {
+  clearTimeout(pvTimer);
+  pvTimer = setTimeout(preview, 900);
+}
+["company", "recipient", "body", "layout", "h"].forEach((id) => $(id).addEventListener("input", () => {
+  if (id === "body") $("bodyCount").textContent = `${$("body").value.replace(/\s/g, "").length}字`;
+  $("composeMsg").textContent = "";
+  schedulePreview();
+}));
+$("previewBtn").addEventListener("click", preview);
+
+document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", async () => {
+  mode = b.dataset.mode;
+  document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  $("manualBox").hidden = mode !== "manual";
+  if (mode === "manual" && !$("layout").value.trim()) await fillLayout();
+  schedulePreview();
+}));
+
+async function fillLayout() {
+  const d = { ...letterData(), mode: "auto" };
+  if (!d.body.trim()) { toast("先に主文を入れてください"); return; }
+  const pv = await api("/api/preview", d);
+  $("layout").value = pv.layout_text || "";
+  $("h").value = "";
+}
+$("fillLayout").addEventListener("click", async () => { await fillLayout(); schedulePreview(); });
+
+$("submitBtn").addEventListener("click", async () => {
+  const btn = $("submitBtn");
+  btn.disabled = true;
+  const msg = $("composeMsg");
+  try {
+    const { job } = await api("/api/jobs", letterData());
+    msg.className = "msg ok";
+    msg.textContent = `依頼しました（No.${job.id}・${STATUS[job.status]}）。ロボットPCが順番に書きます。`;
+    ["company", "recipient", "body", "layout", "situation"].forEach((id) => ($(id).value = ""));
+    $("copies").value = 1; $("bodyCount").textContent = "0字";
+    refreshStatus();
+  } catch (e) {
+    msg.className = "msg ng";
+    msg.textContent = e.message + (e.data?.problems ? "：" + e.data.problems.join(" / ") : "");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("aiBtn").addEventListener("click", async () => {
+  const btn = $("aiBtn");
+  btn.disabled = true; btn.textContent = "作っています…";
+  try {
+    const { body } = await api("/api/ai/body", {
+      company: $("company").value, recipient: $("recipient").value, situation: $("situation").value,
+    });
+    $("body").value = body;
+    $("body").dispatchEvent(new Event("input"));
+  } catch (e) { toast(e.message); }
+  finally { btn.disabled = false; btn.textContent = "AI で作る"; }
+});
+
+// ───────── 一覧 ─────────
+const FILTERS = {
+  active: ["draft", "queued", "printing"], done: ["done"], problem: ["error", "cancelled"], all: null,
+};
+document.querySelectorAll("#filters button").forEach((b) => b.addEventListener("click", () => {
+  filter = b.dataset.f;
+  document.querySelectorAll("#filters button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  renderJobs();
+}));
+
+async function loadJobs() {
+  try { jobs = (await api("/api/jobs")).jobs; renderJobs(); } catch (e) { toast(e.message); }
+}
+
+function jobButtons(j) {
+  const b = [`<button class="btn small" data-view="${j.id}">見る</button>`];
+  if (j.status === "draft") b.push(`<button class="btn small primary" data-op="approve" data-id="${j.id}">承認</button>`);
+  if (["error", "cancelled"].includes(j.status)) b.push(`<button class="btn small" data-op="retry" data-id="${j.id}">もう一度</button>`);
+  if (["draft", "queued"].includes(j.status)) b.push(`<button class="btn small danger" data-op="cancel" data-id="${j.id}">取り消す</button>`);
+  return b.join("");
+}
+
+function renderJobs() {
+  const show = FILTERS[filter];
+  const list = jobs.filter((j) => !show || show.includes(j.status));
+  $("jobs").innerHTML = list.length ? list.map((j) => `
+    <div class="card job">
+      <div class="job-id">No.<b>${esc(j.id)}</b></div>
+      <div class="job-main">
+        <div class="job-to">${esc(j.company || "（会社名なし）")} ${esc(j.recipient)}</div>
+        <div class="job-body">${esc(j.body || "（手動レイアウト）")}</div>
+        <div class="job-meta">${esc(j.staff || "—")} ・ ${esc(j.created_at)} ・ ${j.done_copies}/${j.copies}枚</div>
+        ${j.note ? `<div class="job-note">${esc(j.note)}</div>` : ""}
+      </div>
+      <div class="job-side"><span class="chip ${j.status}">${STATUS[j.status] || j.status}</span>${jobButtons(j)}</div>
+    </div>`).join("") : `<div class="empty">ここに出す依頼はありません</div>`;
+}
+
+$("jobs").addEventListener("click", async (ev) => {
+  const view = ev.target.closest("[data-view]");
+  const op = ev.target.closest("[data-op]");
+  if (view) return openPreview(view.dataset.view);
+  if (!op) return;
+  try {
+    await api(`/api/jobs/${op.dataset.id}/${op.dataset.op}`, {});
+    toast({ approve: "承認しました", retry: "書き出し待ちに戻しました", cancel: "取り消しました" }[op.dataset.op]);
+    loadJobs(); refreshStatus();
+  } catch (e) { toast(e.message); }
+});
+
+async function openPreview(id) {
+  const j = jobs.find((x) => String(x.id) === String(id));
+  $("modalTitle").textContent = `No.${id} ${j ? `${j.company} ${j.recipient}` : ""}`;
+  $("modalPaper").innerHTML = `<div class="pv-empty">計算中…</div>`;
+  $("modalProblems").hidden = true;
+  $("modal").hidden = false;
+  try { renderPreview(await api(`/api/jobs/${id}/preview`), $("modalPaper"), $("modalProblems")); }
+  catch (e) { $("modalPaper").innerHTML = `<div class="pv-empty">${esc(e.message)}</div>`; }
+}
+$("modalClose").addEventListener("click", () => ($("modal").hidden = true));
+$("modal").addEventListener("click", (e) => { if (e.target === $("modal")) $("modal").hidden = true; });
+
+// ───────── ロボット ─────────
+function dotClass(r) {
+  if (!r.online) return "dot stop";
+  if (r.state === "書き込み中" || r.state === "紙の交換待ち") return "dot busy";
+  if (String(r.state).includes("エラー") || r.state === "一時停止中") return "dot stop";
+  return "dot on";
+}
+
+async function refreshStatus() {
+  try {
+    const { robot, counts } = await api("/api/robot-status");
+    const text = robot.online ? robot.state + (robot.job ? `（No.${robot.job}）` : "") : "ロボットPC オフライン";
+    $("robotDot").className = dotClass(robot);
+    $("robotText").textContent = text;
+    $("countWaiting").textContent = (counts.draft || 0) + (counts.queued || 0) + (counts.printing || 0);
+    renderRobot(robot);
+  } catch (e) { /* 次の周回で */ }
+}
+
+function renderRobot(r) {
+  $("stDot").className = dotClass(r);
+  $("stText").textContent = r.online ? r.state : "オフライン";
+  $("stSub").textContent = r.online
+    ? (r.job ? `No.${r.job} を処理中` : "") + (r.at ? `　最終連絡 ${r.at}` : "")
+    : "ロボットPCで START.bat worker を起動すると、ここがオンラインになります。";
+  $("paperCallout").hidden = !(r.online && r.state === "紙の交換待ち");
+  const c = r.calibration;
+  $("calib").innerHTML = c ? `
+    <dt>枠</dt><dd>左下 (${c.frame_x0}, ${c.frame_y0}) ・ ${c.frame_w}×${c.frame_h}mm</dd>
+    <dt>罫線</dt><dd>${c.rule_pitch}mm</dd>
+    <dt>ペン</dt><dd>接地Z${c.pen_down_z} / 上げZ${c.pen_up_z}</dd>
+    <dt>傾き補正</dt><dd>${c.skew_comp}</dd>
+    <dt>受信</dt><dd>${esc(r.calibration_at)}</dd>` : `<dt>受信</dt><dd>まだ届いていません</dd>`;
+}
+function loadRobot() { refreshStatus(); }
+
+document.querySelectorAll("[data-act]").forEach((b) => b.addEventListener("click", async () => {
+  const act = b.dataset.act;
+  if (act === "cancel" && !b.classList.contains("armed")) {   // 2回押しで中止（誤操作よけ）
+    b.classList.add("armed"); b.textContent = "もう一度押すと中止します";
+    setTimeout(() => { b.classList.remove("armed"); b.textContent = "いまの1通を中止"; }, 3500);
+    return;
+  }
+  try {
+    await api("/api/robot-action", { action: act });
+    toast({ next: "次の1枚へ進む合図を送りました", pause: "一時停止の合図を送りました",
+            resume: "再開の合図を送りました", cancel: "中止の合図を送りました" }[act]);
+    if (act === "cancel") { b.classList.remove("armed"); b.textContent = "いまの1通を中止"; }
+    setTimeout(refreshStatus, 1500);
+  } catch (e) { toast(e.message); }
+}));
+
+// ───────── はじめ ─────────
+(async () => {
+  me = await api("/api/me");
+  $("who").textContent = `${me.user} さん`;
+  $("aiBox").hidden = !me.ai;
+  if (me.require_approval) $("submitBtn").textContent = "承認待ちとして依頼する";
+  refreshStatus();
+  setInterval(() => {
+    if (document.hidden) return;
+    refreshStatus();
+    if (!$("tab-jobs").hidden) loadJobs();
+  }, 5000);
+})();

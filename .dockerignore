@@ -1,0 +1,9 @@
+.git
+.venv
+data
+secrets
+tests
+*.svg
+settings.local.toml
+calibration.json
+__pycache__

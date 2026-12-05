@@ -1,0 +1,22 @@
+# 鍵・パスワードは secrets/ に置き、絶対に上げない
+secrets/*
+!secrets/.gitkeep
+.env
+
+# 実行データ
+data/*.db
+data/*.db-journal
+!data/.gitkeep
+/*.svg   # プレビューの書き出し（kinletter preview -o）
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+*.egg-info/
+
+# このPCだけの設定・校正（ロボットPCで測った値。git pull で上書きしない）
+settings.local.toml
+calibration.json
+build/
