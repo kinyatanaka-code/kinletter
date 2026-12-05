@@ -1,6 +1,6 @@
 """操作画面（クラウドで動かす。Railway 想定）
 
-  人用   … 画面（/）と /api/*。合言葉でログイン（名前も入れる＝依頼者として残る）
+  人用   … 画面（/）と /api/*。合言葉でログイン
   ロボット用 … /api/robot/*。ロボットPCの worker がトークンで使う（ロボットPCは取りに来るだけ）
 
 環境変数（Railway の Variables に入れる）:
@@ -79,12 +79,11 @@ def create_app(settings: Settings | None = None, env: dict | None = None) -> Fla
 
     @app.post("/login")
     def login():
-        name = (request.form.get("name") or "").strip()[:30]
         ok = hmac.compare_digest((request.form.get("password") or "").strip().encode(), password.encode())
-        if not ok or not name:
+        if not ok:
             return redirect("/login?error=1")
         session.permanent = True
-        session["user"] = name
+        session["user"] = True
         return redirect("/")
 
     @app.post("/logout")
@@ -138,7 +137,7 @@ def create_app(settings: Settings | None = None, env: dict | None = None) -> Fla
     @login_required
     def me():
         s = current_settings()
-        return jsonify(user=session["user"], require_approval=s.require_approval,
+        return jsonify(require_approval=s.require_approval,
                        ai=bool(env.get("ANTHROPIC_API_KEY")), sender=s.sender,
                        h_min=s.fit_h_min, h_max=s.fit_h_max)
 
@@ -149,7 +148,7 @@ def create_app(settings: Settings | None = None, env: dict | None = None) -> Fla
             copies = max(1, min(20, int(d.get("copies") or 1)))
         except ValueError:
             h, copies = 0.0, 1
-        return Job(staff=session.get("user", ""), company=(d.get("company") or "").strip(),
+        return Job(company=(d.get("company") or "").strip(),
                    recipient=(d.get("recipient") or "").strip(), body=(d.get("body") or "").strip(),
                    layout=layout, h=h, copies=copies)
 
@@ -205,7 +204,7 @@ def create_app(settings: Settings | None = None, env: dict | None = None) -> Fla
         if op not in allowed or job.status not in allowed[op][0]:
             return jsonify(error=f"いまの状態（{job.status}）ではできません"), 400
         job.status = allowed[op][1]
-        job.note = f"{session['user']} が取り消し" if op == "cancel" else ""
+        job.note = "画面から取り消し" if op == "cancel" else ""
         if op == "retry" and job.done_copies >= job.copies:
             job.done_copies = 0
         q.update(job)

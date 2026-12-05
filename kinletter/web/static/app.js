@@ -172,7 +172,7 @@ function renderJobs() {
       <div class="job-main">
         <div class="job-to">${esc(j.company || "（会社名なし）")} ${esc(j.recipient)}</div>
         <div class="job-body">${esc(j.body || "（手動レイアウト）")}</div>
-        <div class="job-meta">${esc(j.staff || "—")} ・ ${esc(j.created_at)} ・ ${j.done_copies}/${j.copies}枚</div>
+        <div class="job-meta">${j.staff ? esc(j.staff) + " ・ " : ""}${esc(j.created_at)} ・ ${j.done_copies}/${j.copies}枚</div>
         ${j.note ? `<div class="job-note">${esc(j.note)}</div>` : ""}
       </div>
       <div class="job-side"><span class="chip ${j.status}">${STATUS[j.status] || j.status}</span>${jobButtons(j)}</div>
@@ -258,7 +258,6 @@ document.querySelectorAll("[data-act]").forEach((b) => b.addEventListener("click
 // ───────── はじめ ─────────
 (async () => {
   me = await api("/api/me");
-  $("who").textContent = `${me.user} さん`;
   $("aiBox").hidden = !me.ai;
   if (me.require_approval) $("submitBtn").textContent = "承認待ちとして依頼する";
   refreshStatus();

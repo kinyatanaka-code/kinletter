@@ -8,6 +8,7 @@ mm への変換（大きさ・位置・回転）は typeset.py が行う。
 """
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -42,22 +43,29 @@ class GlyphSource:
         self.min_edge_px = min_edge_px
         self.sample_px = sample_px
         self._cache: dict[str, Glyph] = {}
+        # freetype の Face は同時に2つの処理から使えない（操作画面は複数人が同時にプレビューする）
+        self._lock = threading.Lock()
 
     def has(self, ch: str) -> bool:
-        return self.face.get_char_index(ord(ch)) != 0
+        with self._lock:
+            return self.face.get_char_index(ord(ch)) != 0
 
     def get(self, ch: str) -> Glyph:
         g = self._cache.get(ch)
         if g is None:
-            g = self._build(ch)
-            self._cache[ch] = g
+            with self._lock:
+                g = self._cache.get(ch)
+                if g is None:
+                    g = self._build(ch)
+                    self._cache[ch] = g
         return g
 
     def _build(self, ch: str) -> Glyph:
+        """ロックを持った状態で呼ぶこと。"""
         from skimage.morphology import skeletonize
         import sknw
 
-        if not self.has(ch):
+        if self.face.get_char_index(ord(ch)) == 0:
             return EMPTY
         self.face.load_char(ch, self._ft.FT_LOAD_RENDER)
         bmp = self.face.glyph.bitmap

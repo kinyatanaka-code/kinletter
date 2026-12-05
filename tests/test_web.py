@@ -30,7 +30,7 @@ def app(tmp_path, s):
 @pytest.fixture
 def client(app):
     c = app.test_client()
-    assert c.post("/login", data={"name": "田中", "password": "pw"}).status_code == 302
+    assert c.post("/login", data={"password": "pw"}).status_code == 302
     return c
 
 
@@ -42,7 +42,7 @@ def test_needs_password_and_token(tmp_path, s):
 def test_login_required(app):
     c = app.test_client()
     assert c.get("/api/jobs").status_code == 401
-    assert c.post("/login", data={"name": "田中", "password": "違う"}).headers["Location"].endswith("error=1")
+    assert c.post("/login", data={"password": "違う"}).headers["Location"].endswith("error=1")
     assert c.post("/api/robot/claim").status_code == 401
     assert c.post("/api/robot/claim", headers={"Authorization": "Bearer nope"}).status_code == 401
 
@@ -52,7 +52,7 @@ def test_preview_and_submit(client):
     pv = client.post("/api/preview", json=d).get_json()
     assert pv["ok"] and pv["svg"].startswith("<svg") and "拝啓" in pv["layout_text"]
     job = client.post("/api/jobs", json=d).get_json()["job"]
-    assert job["status"] == QUEUED and job["staff"] == "田中" and job["copies"] == 2
+    assert job["status"] == QUEUED and job["copies"] == 2
 
 
 def test_overflow_is_rejected_on_submit(client):
@@ -103,4 +103,4 @@ def test_token_with_spaces_from_paste(tmp_path, s):
                      env={"KINLETTER_PASSWORD": " pw\n", "KINLETTER_ROBOT_TOKEN": f" {TOKEN}\r\n"})
     c = app.test_client()
     assert c.post("/api/robot/claim", headers={"Authorization": f"Bearer {TOKEN}"}).status_code == 200
-    assert c.post("/login", data={"name": "田中", "password": "pw"}).headers["Location"] == "/"
+    assert c.post("/login", data={"password": "pw"}).headers["Location"] == "/"

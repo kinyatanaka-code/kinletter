@@ -73,3 +73,24 @@ def test_preview_svg(s, glyphs):
     res = auto_layout(compose(BODY), glyphs, s, seed=1)
     svg = to_svg(res, s, "テスト")
     assert svg.startswith("<svg") and svg.count("<polyline") == len(res.paper)
+
+
+def test_glyphs_are_thread_safe(s):
+    """操作画面では複数人が同時にプレビューする。フォントの読み取りが同時に走っても落ちない。"""
+    import threading
+    from kinletter.glyphs import GlyphSource
+    g = GlyphSource(s.path(s.font))
+    text = "貴社ますますご清栄のこととお慶び申し上げます平素は格別のお引き立てを賜り厚く御礼"
+    errors = []
+
+    def work():
+        try:
+            for ch in text:
+                g.get(ch)
+        except Exception as e:          # pragma: no cover - 失敗時だけ
+            errors.append(e)
+
+    threads = [threading.Thread(target=work) for _ in range(8)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert not errors

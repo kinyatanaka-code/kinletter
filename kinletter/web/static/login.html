@@ -10,11 +10,9 @@
 <body class="login-body">
 <form class="login-card" method="post" action="/login">
   <div class="brand big"><span class="brand-mark">筆</span><span>kinletter<small>手紙マシン</small></span></div>
-  <p class="login-error" id="err" hidden>名前か合言葉が違います</p>
-  <label>あなたの名前<input name="name" autocomplete="name" placeholder="田中" required maxlength="30"></label>
-  <label>合言葉<input name="password" type="password" autocomplete="current-password" required></label>
+  <p class="login-error" id="err" hidden>合言葉が違います</p>
+  <label>合言葉<input name="password" type="password" autocomplete="current-password" required autofocus></label>
   <button class="btn primary wide" type="submit">入る</button>
-  <p class="hint">名前は「誰の依頼か」として一覧に残ります。</p>
 </form>
 <script>
   if (location.search.includes("error")) document.getElementById("err").hidden = false;

@@ -40,7 +40,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .brand.big .brand-mark { width: 44px; height: 44px; font-size: 24px; }
 .top .spacer { flex: 1; }
 .who { font-size: 13px; color: var(--ink-2); }
-.linkbtn { background: none; border: 0; color: var(--ink-2); font-size: 13px; cursor: pointer; text-decoration: underline; padding: 0; }
+.linkbtn { background: none; border: 0; color: var(--ink-2); font-size: 13px; cursor: pointer; text-decoration: underline; padding: 0; white-space: nowrap; }
 
 .pill {
   display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px;
