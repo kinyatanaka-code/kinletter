@@ -16,64 +16,140 @@
 </header>
 
 <nav class="tabs" role="tablist">
-  <button class="tab" role="tab" data-tab="compose" aria-selected="true">手紙を作る</button>
+  <button class="tab" role="tab" data-tab="compose" aria-selected="true">手紙</button>
   <button class="tab" role="tab" data-tab="jobs">依頼の一覧<span class="count" id="countWaiting">0</span></button>
-  <button class="tab" role="tab" data-tab="robot">ロボット</button>
 </nav>
 
 <main>
   <!-- ───────── 手紙を作る ───────── -->
-  <section id="tab-compose" class="compose">
-    <div class="card">
-      <div class="row">
-        <label>会社名<input id="company" placeholder="株式会社テスト"></label>
-        <label>宛名<input id="recipient" placeholder="山田太郎（空なら御中）"></label>
+  <section id="tab-compose">
+    <div class="card status-strip" id="statusStrip">
+      <div class="strip-text">
+        <div class="state-big"><span class="dot" id="stDot"></span><span id="stText">—</span></div>
+        <div class="state-sub" id="stSub"></div>
       </div>
-
-      <label>主文 <span class="counter" id="bodyCount">0字</span>
-        <textarea id="body" rows="8" placeholder="先日は貴重なお時間をいただき、誠にありがとうございました。…"></textarea>
-      </label>
-      <p class="hint" style="margin:-8px 0 12px">拝啓・時候のあいさつ・敬具・日付・差出人・宛名は自動で付きます。</p>
-
-      <div class="box" id="aiBox" hidden>
-        <input id="situation" placeholder="商談の状況（例：決裁前で止まっている。費用対効果を気にしている）">
-        <div class="actions"><button class="btn small" id="aiBtn">AI で主文を作る</button></div>
+      <div class="strip-actions">
+        <div class="main-action" id="mainAction"></div>
+        <div class="sub-actions" id="subActions"></div>
       </div>
-
-      <details class="more" id="moreBox">
-        <summary>枚数・改行を変える</summary>
-        <div class="row" style="margin-top:12px">
-          <label>枚数<input id="copies" type="number" min="1" max="20" value="1"></label>
-          <label>改行
-            <span class="seg" style="display:flex">
-              <button type="button" data-mode="auto" aria-pressed="true">自動</button>
-              <button type="button" data-mode="manual" aria-pressed="false">自分で決める</button>
-            </span>
-          </label>
+    </div>
+    <div class="compose">
+      <div class="left-col">
+      <div class="card form-card">
+        <div class="row">
+          <label>会社名<input id="company" placeholder="株式会社テスト"></label>
+          <label>宛名<input id="recipient" placeholder="山田太郎（空なら御中）"></label>
         </div>
-        <div id="manualBox" class="box" hidden>
-          <textarea id="layout" class="mono" rows="10"></textarea>
-          <p class="hint">1行＝便箋の1列（右から）。行頭の全角スペース＝字下げ、空行＝1列あける、行頭の「＞」＝下揃え</p>
-          <div class="row" style="align-items:end;margin-top:10px">
-            <label style="margin:0">文字の高さ(mm)<input id="h" type="number" step="0.1" placeholder="自動"></label>
-            <button class="btn small" id="fillLayout" type="button">自動の改行を入れ直す</button>
+
+        <label>主文 <span class="counter" id="bodyCount">0字</span>
+          <textarea id="body" rows="8" placeholder="先日は貴重なお時間をいただき、誠にありがとうございました。…"></textarea>
+        </label>
+        <p class="hint" style="margin:-8px 0 12px">拝啓・時候のあいさつ・敬具・日付・差出人・宛名は自動で付きます。</p>
+
+        <div class="box" id="aiBox" hidden>
+          <input id="situation" placeholder="商談の状況（例：決裁前で止まっている。費用対効果を気にしている）">
+          <div class="actions"><button class="btn small" id="aiBtn">AI で主文を作る</button></div>
+        </div>
+
+        <details class="more" id="moreBox">
+          <summary>枚数・改行を変える</summary>
+          <div class="row" style="margin-top:12px">
+            <label>枚数<input id="copies" type="number" min="1" max="20" value="1"></label>
+            <label>改行
+              <span class="seg" style="display:flex">
+                <button type="button" data-mode="auto" aria-pressed="true">自動</button>
+                <button type="button" data-mode="manual" aria-pressed="false">自分で決める</button>
+              </span>
+            </label>
           </div>
+          <div id="manualBox" class="box" hidden>
+            <textarea id="layout" class="mono" rows="10"></textarea>
+            <p class="hint">1行＝便箋の1列（右から）。行頭の全角スペース＝字下げ、空行＝1列あける、行頭の「＞」＝下揃え</p>
+            <div class="row" style="align-items:end;margin-top:10px">
+              <label style="margin:0">文字の高さ(mm)<input id="h" type="number" step="0.1" placeholder="自動"></label>
+              <button class="btn small" id="fillLayout" type="button">自動の改行を入れ直す</button>
+            </div>
+          </div>
+        </details>
+
+        <button class="btn primary wide big" id="submitBtn">依頼する</button>
+        <div class="msg" id="composeMsg"></div>
+      </div>
+
+      <details class="card fold" id="alignBox">
+        <summary>位置合わせ<span class="fold-note">書き始める前に、紙の左下に合わせる</span></summary>
+        <div id="manualCard">
+          <div class="pos-row">
+            <div class="pos"><span>X</span><b id="posX">—</b><span>Y</span><b id="posY">—</b><small>mm</small></div>
+            <button class="btn small" data-m="position">位置を読む</button>
+          </div>
+          <div class="jog">
+            <div class="steps-sel" id="stepSel">
+              <button data-step="0.5">細かく</button><button data-step="5" aria-pressed="true">ふつう</button><button data-step="50">大きく</button>
+            </div>
+            <div class="pad">
+              <button class="padbtn up" data-jog="0,1" aria-label="上へ">▲</button>
+              <button class="padbtn left" data-jog="-1,0" aria-label="左へ">◀</button>
+              <button class="padbtn right" data-jog="1,0" aria-label="右へ">▶</button>
+              <button class="padbtn down" data-jog="0,-1" aria-label="下へ">▼</button>
+            </div>
+          </div>
+          <button class="btn primary wide big" data-m="set_origin">ここを紙の左下にする</button>
+          <button class="btn wide" data-m="frame" style="margin-top:8px">枠をなぞって確かめる</button>
+          <div class="msg" id="manualMsg"></div>
+
+          <details class="more" style="margin-top:14px">
+            <summary>もっと細かく（はじめて・便箋を変えたとき）</summary>
+            <div class="more-body">
+              <button class="btn wide" data-m="set_top_right">ここを枠の右上にする</button>
+              <p class="hint">はじめてと、便箋の種類を変えたときだけ。矢印で枠の右上の角へ動かしてから押します。</p>
+              <form class="goto-row" id="gotoForm">
+                <label>X<input id="gotoX" type="number" step="0.1" inputmode="decimal" placeholder="0"></label>
+                <label>Y<input id="gotoY" type="number" step="0.1" inputmode="decimal" placeholder="0"></label>
+                <button class="btn small" type="submit" id="gotoBtn">この座標へ動かす</button>
+              </form>
+              <div class="pen-row">
+                <button class="btn small" data-m="pen" data-to="down">ペンを下ろす（点を打つ）</button>
+                <button class="btn small" data-m="pen" data-to="up">ペンを上げる</button>
+                <button class="btn small" data-m="goto" data-to="bottom_left">左下へ</button>
+                <button class="btn small" data-m="goto" data-to="top_right">右上へ</button>
+              </div>
+              <p class="hint" id="manualHint">PC ではキーボードの矢印キーでも動かせます。</p>
+            </div>
+          </details>
         </div>
       </details>
 
-      <button class="btn primary wide big" id="submitBtn">依頼する</button>
-      <div class="msg" id="composeMsg"></div>
-    </div>
-
-    <div class="card preview">
-      <div class="pv-head">
-        <span class="pv-title">仕上がり</span>
-        <span class="pv-stats" id="pvStats"></span>
+      <details class="card fold" id="settingsBox">
+        <summary>設定<span class="fold-note">更新・チャット通知・いまの枠</span></summary>
+        <div class="settings-body">
+          <div class="set-item">
+            <div><b>ロボットPCを最新版にする</b><p class="hint">クラウドでコードを直したあとに押します。1分ほどで一時停止の状態に戻ります。</p></div>
+            <button class="btn small" data-act="restart" id="restartBtn">更新・再起動</button>
+          </div>
+          <div class="set-item">
+            <div><b>チャット通知</b>
+              <div id="notifyState" class="notify-state">—</div>
+              <p class="hint" id="notifyDetail"></p></div>
+            <button class="btn small" id="notifyTest">テスト送信</button>
+          </div>
+          <div class="set-item column">
+            <b>いまの枠</b>
+            <dl class="kv" id="calib"><dt>受信</dt><dd>まだ届いていません</dd></dl>
+          </div>
+        </div>
+      </details>
       </div>
-      <ul class="problems" id="pvProblems" hidden></ul>
-      <div class="pv-paper" id="pvPaper">
-        <div class="pv-empty">主文を入れると、ここに仕上がりが出ます。</div>
-        <span class="pv-busy" id="pvBusy" hidden>計算中…</span>
+      <div class="card preview">
+        <div class="pv-head">
+          <span class="pv-title">仕上がり</span>
+          <span class="pv-stats" id="pvStats"></span>
+        </div>
+        <ul class="problems" id="pvProblems" hidden></ul>
+        <div class="pv-paper" id="pvPaper">
+          <div class="pv-empty">主文を入れると、ここに仕上がりが出ます。</div>
+          <span class="pv-busy" id="pvBusy" hidden>計算中…</span>
+        </div>
       </div>
     </div>
   </section>
@@ -89,79 +165,6 @@
     <div class="jobs" id="jobs"></div>
   </section>
 
-  <!-- ───────── ロボット ───────── -->
-  <section id="tab-robot" class="robot" hidden>
-    <div class="card state-card">
-      <div class="state-big"><span class="dot" id="stDot"></span><span id="stText">—</span></div>
-      <div class="state-sub" id="stSub"></div>
-      <div class="main-action" id="mainAction"></div>
-      <div class="sub-actions" id="subActions"></div>
-    </div>
-
-    <details class="card fold" id="alignBox" open>
-      <summary>位置合わせ<span class="fold-note">書き始める前に、紙の左下に合わせる</span></summary>
-      <div id="manualCard">
-        <div class="pos-row">
-          <div class="pos"><span>X</span><b id="posX">—</b><span>Y</span><b id="posY">—</b><small>mm</small></div>
-          <button class="btn small" data-m="position">位置を読む</button>
-        </div>
-        <div class="jog">
-          <div class="steps-sel" id="stepSel">
-            <button data-step="0.5">細かく</button><button data-step="5" aria-pressed="true">ふつう</button><button data-step="50">大きく</button>
-          </div>
-          <div class="pad">
-            <button class="padbtn up" data-jog="0,1" aria-label="上へ">▲</button>
-            <button class="padbtn left" data-jog="-1,0" aria-label="左へ">◀</button>
-            <button class="padbtn right" data-jog="1,0" aria-label="右へ">▶</button>
-            <button class="padbtn down" data-jog="0,-1" aria-label="下へ">▼</button>
-          </div>
-        </div>
-        <button class="btn primary wide big" data-m="set_origin">ここを紙の左下にする</button>
-        <button class="btn wide" data-m="frame" style="margin-top:8px">枠をなぞって確かめる</button>
-        <div class="msg" id="manualMsg"></div>
-
-        <details class="more" style="margin-top:14px">
-          <summary>もっと細かく（はじめて・便箋を変えたとき）</summary>
-          <div class="more-body">
-            <button class="btn wide" data-m="set_top_right">ここを枠の右上にする</button>
-            <p class="hint">はじめてと、便箋の種類を変えたときだけ。矢印で枠の右上の角へ動かしてから押します。</p>
-            <form class="goto-row" id="gotoForm">
-              <label>X<input id="gotoX" type="number" step="0.1" inputmode="decimal" placeholder="0"></label>
-              <label>Y<input id="gotoY" type="number" step="0.1" inputmode="decimal" placeholder="0"></label>
-              <button class="btn small" type="submit" id="gotoBtn">この座標へ動かす</button>
-            </form>
-            <div class="pen-row">
-              <button class="btn small" data-m="pen" data-to="down">ペンを下ろす（点を打つ）</button>
-              <button class="btn small" data-m="pen" data-to="up">ペンを上げる</button>
-              <button class="btn small" data-m="goto" data-to="bottom_left">左下へ</button>
-              <button class="btn small" data-m="goto" data-to="top_right">右上へ</button>
-            </div>
-            <p class="hint" id="manualHint">PC ではキーボードの矢印キーでも動かせます。</p>
-          </div>
-        </details>
-      </div>
-    </details>
-
-    <details class="card fold" id="settingsBox">
-      <summary>設定<span class="fold-note">更新・チャット通知・いまの枠</span></summary>
-      <div class="settings-body">
-        <div class="set-item">
-          <div><b>ロボットPCを最新版にする</b><p class="hint">クラウドでコードを直したあとに押します。1分ほどで一時停止の状態に戻ります。</p></div>
-          <button class="btn small" data-act="restart" id="restartBtn">更新・再起動</button>
-        </div>
-        <div class="set-item">
-          <div><b>チャット通知</b>
-            <div id="notifyState" class="notify-state">—</div>
-            <p class="hint" id="notifyDetail"></p></div>
-          <button class="btn small" id="notifyTest">テスト送信</button>
-        </div>
-        <div class="set-item column">
-          <b>いまの枠</b>
-          <dl class="kv" id="calib"><dt>受信</dt><dd>まだ届いていません</dd></dl>
-        </div>
-      </div>
-    </details>
-  </section>
 </main>
 
 <div class="modal" id="modal" hidden>

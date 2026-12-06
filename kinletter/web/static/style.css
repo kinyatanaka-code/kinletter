@@ -65,7 +65,8 @@ main { max-width: 1240px; margin: 0 auto; padding: 16px 20px 60px; }
 
 /* ── カード・入力 ── */
 .card { background: var(--sheet); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; }
-.compose { display: grid; grid-template-columns: minmax(320px, 440px) 1fr; gap: 20px; align-items: start; }
+.compose { display: grid; grid-template-columns: minmax(320px, 460px) 1fr; gap: 20px; align-items: start; }
+.left-col { display: grid; gap: 16px; align-content: start; }
 label { display: block; font-size: 13px; font-weight: 600; color: var(--ink-2); margin-bottom: 14px; }
 input, textarea, select {
   display: block; width: 100%; margin-top: 6px; padding: 10px 12px; border-radius: 10px;
@@ -138,14 +139,15 @@ textarea.mono { font-family: inherit; letter-spacing: .05em; }
 .chip.cancelled { text-decoration: line-through; }
 .empty { text-align: center; color: var(--muted); padding: 40px 0; }
 
-/* ── ロボット ── */
-.robot { display: grid; gap: 16px; max-width: 640px; margin: 0 auto; }
-.state-card { text-align: center; padding: 26px 22px; }
-.state-card .state-big { justify-content: center; }
-.state-card .state-sub { line-height: 1.7; }
-.main-action { margin-top: 16px; }
+/* ── ロボットの状態（いちばん上の帯）── */
+.status-strip { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 16px; padding: 16px 22px; scroll-margin-top: 80px; }
+.status-strip .state-big { font-size: 20px; margin: 0; gap: 10px; }
+.status-strip .state-big .dot { width: 12px; height: 12px; }
+.status-strip .state-sub { font-size: 13px; line-height: 1.6; margin-top: 2px; }
+.strip-actions { display: flex; align-items: center; gap: 16px; flex: none; }
+.strip-actions .btn.big { min-width: 200px; }
 .main-action:empty { display: none; }
-.sub-actions { display: flex; justify-content: center; gap: 18px; margin-top: 12px; }
+.sub-actions { display: flex; justify-content: center; gap: 18px; }
 .sub-actions:empty { display: none; }
 .linkbtn.danger-link { color: var(--ng); }
 .linkbtn.armed { color: #fff; background: var(--ng); padding: 4px 10px; border-radius: 6px; text-decoration: none; }
@@ -226,7 +228,12 @@ ol.setup .row .btn { flex: 1; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--sheet); padding: 12px 18px; border-radius: 10px; font-size: 14px; box-shadow: var(--shadow); z-index: 60; }
 
 @media (max-width: 860px) {
-  .compose, .robot { grid-template-columns: 1fr; }
+  .compose { grid-template-columns: 1fr; gap: 16px; }
+  .left-col { display: contents; }               /* スマホ：入力 → 仕上がり → 位置合わせ → 設定 の順に */
+  .form-card { order: 1; } .compose > .preview { order: 2; } #alignBox { order: 3; } #settingsBox { order: 4; }
+  .status-strip { flex-direction: column; align-items: stretch; text-align: center; gap: 12px; }
+  .status-strip .state-big { justify-content: center; }
+  .strip-actions { flex-direction: column; align-items: stretch; gap: 10px; }
   .preview { position: static; }
   .top { padding: 10px 14px; gap: 10px; }
   .who { display: none; }
