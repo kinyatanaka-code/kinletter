@@ -1,8 +1,11 @@
 """Writing Robot T-A4（GRBL 1.1h）を USB シリアルで動かす
 
 ポニーで実機確定した通信のやり方:
-  ・接続時に DTR/RTS を立てない＝GRBL をリセットしない（原点＝電源ON位置を失わない）
-  ・接続直後に $X でアラームロック解除、G92.1 で作業座標オフセットを消す
+  ・接続時に DTR/RTS を立てない＝GRBL をリセットしない（いまの位置を失わない）
+  ・接続直後に $X でアラームロック解除、G92.1 で G92 オフセットを消す
+  ・この機体にはホーミング（決まった原点へ戻る機能）が無く、電源を入れた位置も当てにならない。
+    原点は「ここを原点にする」（G10 L2 P1＝G54 オフセット）で、紙の角に合わせて毎回決める。
+    G92 は Y を 0 にできない不具合があるので使わない（ポニーで実機確認済み）
   ・character-counting 方式で、受信バッファ(128B)いっぱいまで先に流す（1行ずつ ok 待ちより速い）
   ・run() 1回ごとに接続し直す。CH340 の USB が切れても、次の run() で復帰できる
 """
@@ -10,7 +13,9 @@ from __future__ import annotations
 
 import time
 
-from . import MachineError
+import re
+
+from . import MachineError, UnsafeProgram
 
 
 class GrblError(RuntimeError):
@@ -127,3 +132,139 @@ class GrblMachine:
             ser.write((line + "\n").encode())
         while pending:                                   # 最後の ok まで待つ
             self._read_reply(ser, pending, state, "終端")
+
+
+    # ─────────────── 手動操作（ブラウザから）───────────────
+    # 位置を読む → 安全範囲を確かめる → 動かす、を1回の接続の中で行う。
+
+    def _session(self):
+        ser = self._open()
+        self._unlock(ser)
+        return ser
+
+    @staticmethod
+    def _status_line(ser, timeout: float = 0.5) -> str:
+        """`?`（改行なしのリアルタイム要求）で状態行 <Idle|WPos:..|..> を1つ読む。"""
+        ser.reset_input_buffer()
+        ser.write(b"?")
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            line = ser.readline().decode(errors="ignore").strip()
+            if line.startswith("<"):
+                return line
+        return ""
+
+    def _status(self, ser, wco: list[float]) -> tuple[str, float, float] | None:
+        """(状態, 作業座標X, Y)。MPos 表示なら WCO を引く（WCO は時々しか来ないので覚えておく）。"""
+        line = self._status_line(ser)
+        if not line:
+            return None
+        body = line.strip("<>").split("|")
+        mpos = wpos = None
+        for f in body[1:]:
+            if f.startswith("WCO:"):
+                wco[:] = [float(v) for v in f[4:].split(",")[:3]]
+            elif f.startswith("MPos:"):
+                mpos = [float(v) for v in f[5:].split(",")]
+            elif f.startswith("WPos:"):
+                wpos = [float(v) for v in f[5:].split(",")]
+        if wpos:
+            return body[0], wpos[0], wpos[1]
+        if mpos:
+            return body[0], mpos[0] - wco[0], mpos[1] - wco[1]
+        return None
+
+    def _wait_idle(self, ser, wco: list[float], timeout: float = 30.0) -> tuple[float, float]:
+        deadline = time.time() + timeout
+        last = None
+        while time.time() < deadline:
+            st = self._status(ser, wco)
+            if st:
+                last = st
+                if st[0].startswith(("Idle", "Check")):
+                    return st[1], st[2]
+                if st[0].startswith("Alarm"):
+                    raise GrblError("GRBL がアラーム状態です。電源とUSBを確認してください")
+            time.sleep(0.1)
+        if last:
+            return last[1], last[2]
+        raise MachineError("いまの位置を読めません（GRBL が状態を返しません）")
+
+    def _warm_wco(self, ser, wco: list[float]):
+        """MPos 表示のとき、WCO 付きの応答が来るまで数回問い合わせる（来なければオフセット0）。"""
+        for _ in range(25):
+            line = self._status_line(ser)
+            if "WPos:" in line:
+                return
+            if "WCO:" in line:
+                for f in line.strip("<>").split("|"):
+                    if f.startswith("WCO:"):
+                        wco[:] = [float(v) for v in f[4:].split(",")[:3]]
+                return
+            time.sleep(0.05)
+
+    def _with_session(self, fn):
+        ser = self._session()
+        try:
+            wco = [0.0, 0.0, 0.0]
+            self._warm_wco(ser, wco)
+            return fn(ser, wco)
+        except (MachineError, GrblError, UnsafeProgram):
+            raise
+        except Exception as e:
+            raise MachineError(str(e)) from e
+        finally:
+            try:
+                ser.close()
+            except Exception:
+                pass
+
+    def position(self) -> tuple[float, float]:
+        return self._with_session(lambda ser, wco: self._wait_idle(ser, wco))
+
+    def jog(self, dx: float, dy: float, s) -> tuple[float, float]:
+        """ペンを上げてから相対的に動かす（10mm未満は紙の少し上＝pen_up_z、それ以上は退避高さ）。
+        行き先が安全範囲の外なら動かさない。"""
+        def go(ser, wco):
+            x, y = self._wait_idle(ser, wco)
+            tx, ty = x + dx, y + dy
+            _check_xy(tx, ty, s)
+            z = s.pen_up_z if max(abs(dx), abs(dy)) < 10 else s.travel_z   # 遠くへは高く上げて紙をこすらない
+            self._stream(ser, [f"G90 G1 Z{z:.2f} F{s.pen_feed}", f"G4 P{s.dwell_up:.3f}",
+                               f"$J=G91 G21 X{dx:.3f} Y{dy:.3f} F{s.jog_feed}"])
+            return self._wait_idle(ser, wco)
+        return self._with_session(go)
+
+    def zero_xy(self) -> tuple[float, float]:
+        """いまのペン位置を作業座標の X0 Y0 にする（ペンの高さ Z は変えない）。
+        ポニーと同じく $10=1 で機械座標(MPos)を読み、G10 L2 P1 で G54 オフセットに入れる。"""
+        mpat = re.compile(r"MPos:(-?[\d.]+),(-?[\d.]+)")
+
+        def go(ser, wco):
+            self._wait_idle(ser, wco)
+            self._stream(ser, ["$10=1"])
+            m = None
+            for _ in range(20):
+                m = mpat.search(self._status_line(ser))
+                if m:
+                    break
+                time.sleep(0.05)
+            if not m:
+                self._stream(ser, ["$10=0"])
+                raise MachineError("機械の位置(MPos)を読めませんでした")
+            mx, my = float(m.group(1)), float(m.group(2))
+            self._stream(ser, [f"G10 L2 P1 X{mx:.3f} Y{my:.3f}", "$10=0"])
+            time.sleep(0.2)
+            wco2 = [0.0, 0.0, 0.0]
+            self._warm_wco(ser, wco2)
+            x, y = self._wait_idle(ser, wco2)
+            if abs(x) > 0.5 or abs(y) > 0.5:
+                raise MachineError(f"原点を合わせた後の位置が 0,0 になりません（X{x:.2f} Y{y:.2f}）")
+            return x, y
+        return self._with_session(go)
+
+
+def _check_xy(x: float, y: float, s):
+    if not (s.safe_x_min <= x <= s.safe_x_max and s.safe_y_min <= y <= s.safe_y_max):
+        raise UnsafeProgram(f"行き先 X{x:.1f} Y{y:.1f} は可動域の外です。"
+                            "原点がずれているかもしれません。紙の左下で「ここを原点にする」を押してください")

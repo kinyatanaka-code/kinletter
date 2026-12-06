@@ -6,7 +6,9 @@ import json
 import sqlite3
 from pathlib import Path
 
-from . import ACTIONS, DRAFT, PRINTING, QUEUED, Job
+import time
+
+from . import ACTIONS, COMMAND_MAX_AGE, COMMANDS, DRAFT, PRINTING, QUEUED, Job
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS jobs (
@@ -24,6 +26,15 @@ CREATE TABLE IF NOT EXISTS jobs (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   extra TEXT NOT NULL DEFAULT '{}'
+);
+CREATE TABLE IF NOT EXISTS commands (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL,
+  args TEXT NOT NULL DEFAULT '{}',
+  status TEXT NOT NULL DEFAULT 'pending',
+  result TEXT NOT NULL DEFAULT '{}',
+  created REAL NOT NULL,
+  updated REAL NOT NULL
 );
 CREATE TABLE IF NOT EXISTS control (
   key TEXT PRIMARY KEY,
@@ -141,3 +152,40 @@ class SQLiteQueue:
     def calibration(self) -> dict:
         v = self._get("calibration")
         return json.loads(v) if v else {}
+
+    # ── 手動操作 ──
+    def add_command(self, kind: str, args: dict | None = None) -> int:
+        if kind not in COMMANDS:
+            raise ValueError(f"知らない操作: {kind}")
+        now = time.time()
+        with self._conn() as c:
+            cur = c.execute("INSERT INTO commands(kind, args, created, updated) VALUES(?, ?, ?, ?)",
+                            (kind, json.dumps(args or {}, ensure_ascii=False), now, now))
+            return int(cur.lastrowid)
+
+    def get_command(self, cid: int) -> dict | None:
+        with self._conn() as c:
+            r = c.execute("SELECT * FROM commands WHERE id=?", (int(cid),)).fetchone()
+        if not r:
+            return None
+        d = dict(r)
+        d["args"], d["result"] = json.loads(d["args"]), json.loads(d["result"])
+        return d
+
+    def take_command(self, max_age: float = COMMAND_MAX_AGE) -> dict | None:
+        """いちばん古い未実行の操作を「実行中」にして返す。古すぎるものは expired にして捨てる。"""
+        now = time.time()
+        with self._conn() as c:
+            c.execute("BEGIN IMMEDIATE")
+            c.execute("UPDATE commands SET status='expired', updated=? WHERE status='pending' AND created < ?",
+                      (now, now - max_age))
+            r = c.execute("SELECT id FROM commands WHERE status='pending' ORDER BY id LIMIT 1").fetchone()
+            if r:
+                c.execute("UPDATE commands SET status='running', updated=? WHERE id=?", (now, r["id"]))
+            c.execute("COMMIT")
+        return self.get_command(r["id"]) if r else None
+
+    def finish_command(self, cid: int, ok: bool, result: dict) -> None:
+        with self._conn() as c:
+            c.execute("UPDATE commands SET status=?, result=?, updated=? WHERE id=?",
+                      ("done" if ok else "error", json.dumps(result, ensure_ascii=False), time.time(), int(cid)))

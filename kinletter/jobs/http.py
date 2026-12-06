@@ -96,3 +96,10 @@ class HttpQueue:
     def publish_calibration(self, calib: dict) -> None:
         """ロボットPCで測った校正値をクラウドへ送る（画面のプレビューを実機と同じ配置にするため）。"""
         self._call("POST", "/calibration", {"calibration": calib})
+
+    # ── 手動操作 ──
+    def take_command(self) -> dict | None:
+        return (self._call("POST", "/commands/take") or {}).get("command")
+
+    def finish_command(self, cid: int, ok: bool, result: dict) -> None:
+        self._call("POST", f"/commands/{cid}", {"ok": ok, "result": result})

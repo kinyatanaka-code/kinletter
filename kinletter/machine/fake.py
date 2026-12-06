@@ -2,19 +2,54 @@
 from __future__ import annotations
 
 
-class FakeMachine:
-    """命令を記録するだけ。fail_times 回だけ通信エラーを起こせる（再接続のテスト用）。"""
+import re
 
-    def __init__(self, fail_times: int = 0):
+_XY = re.compile(r"\b([XY])(-?\d+(?:\.\d+)?)")
+
+
+class FakeMachine:
+    """命令を記録するだけ。fail_times 回だけ通信エラーを起こせる（再接続のテスト用）。
+    手動操作（位置・ジョグ・原点）も、機械座標と G54 オフセットをまねて動く。"""
+
+    def __init__(self, fail_times: int = 0, mpos: tuple[float, float] = (0.0, 0.0)):
         self.programs: list[list[str]] = []
         self.fail_times = fail_times
+        self.mpos = list(mpos)          # 機械座標
+        self.offset = [0.0, 0.0]        # G54 オフセット
 
-    def run(self, program: list[str]) -> None:
+    def _fail(self):
         from . import MachineError
         if self.fail_times > 0:
             self.fail_times -= 1
             raise MachineError("偽の切断")
+
+    def run(self, program: list[str]) -> None:
+        self._fail()
         self.programs.append(list(program))
+        for line in program:                       # 絶対座標の移動で位置を追う
+            if line.startswith(("G0", "G1")):
+                for axis, v in _XY.findall(line):
+                    i = 0 if axis == "X" else 1
+                    self.mpos[i] = float(v) + self.offset[i]
+
+    def position(self) -> tuple[float, float]:
+        self._fail()
+        return self.mpos[0] - self.offset[0], self.mpos[1] - self.offset[1]
+
+    def jog(self, dx: float, dy: float, s) -> tuple[float, float]:
+        from .grbl import _check_xy
+        x, y = self.position()
+        _check_xy(x + dx, y + dy, s)
+        self.mpos[0] += dx
+        self.mpos[1] += dy
+        self.programs.append([f"$J=G91 G21 X{dx:.3f} Y{dy:.3f}"])
+        return self.position()
+
+    def zero_xy(self) -> tuple[float, float]:
+        self._fail()
+        self.offset = list(self.mpos)
+        self.programs.append(["G10 L2 P1"])
+        return self.position()
 
     @property
     def lines(self) -> list[str]:

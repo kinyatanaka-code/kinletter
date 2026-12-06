@@ -21,6 +21,10 @@ STATUSES = (DRAFT, QUEUED, PRINTING, DONE, ERROR, CANCELLED)
 PAUSE, RESUME, CANCEL, NEXT = "pause", "resume", "cancel", "next"
 ACTIONS = (PAUSE, RESUME, CANCEL, NEXT)
 
+# 画面からの手動操作（ロボットが書いていないときだけ実行。古い指示は捨てる）
+COMMANDS = ("position", "jog", "pen", "set_origin", "set_top_right", "goto", "frame")
+COMMAND_MAX_AGE = 20.0     # 秒。これより前に押されたボタンは実行しない（つながった瞬間に急に動かないように）
+
 
 @dataclass
 class Job:

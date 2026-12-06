@@ -104,3 +104,22 @@ def test_token_with_spaces_from_paste(tmp_path, s):
     c = app.test_client()
     assert c.post("/api/robot/claim", headers={"Authorization": f"Bearer {TOKEN}"}).status_code == 200
     assert c.post("/login", data={"password": "pw"}).headers["Location"] == "/"
+
+
+def test_manual_from_screen_end_to_end(app, client, s, tmp_path):
+    """画面の手動操作 → クラウド → ロボットPC（HttpQueue）→ 結果が画面に返る。"""
+    assert client.post("/api/manual", json={"kind": "position"}).status_code == 409   # オフライン中は送らない
+    server = make_server("127.0.0.1", 0, app, threaded=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        q = HttpQueue(f"http://127.0.0.1:{server.server_port}", TOKEN)
+        w = Worker(q, FakeMachine(mpos=(300.0, 80.0)), s, log=lambda _: None, sleep=lambda _: None,
+                   calibration_path=tmp_path / "calibration.json")
+        w.step()                                   # オンラインにする
+        cid = client.post("/api/manual", json={"kind": "set_origin"}).get_json()["id"]
+        assert w.step()
+        r = client.get(f"/api/manual/{cid}").get_json()
+        assert r["status"] == "done" and (r["result"]["x"], r["result"]["y"]) == (0.0, 0.0)
+        assert client.get("/api/robot-status").get_json()["robot"]["calibration"]["frame_x0"] == 0.0
+    finally:
+        server.shutdown()

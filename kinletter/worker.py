@@ -5,24 +5,32 @@
   1枚書いたら「紙の交換待ち」になり、next の合図で次の1枚へ（confirm_each_sheet=true のとき）
   書字中に失敗したら、その Job を error にして worker 自体を一時停止する
   （失敗した紙の上に次の注文を重ねて書かないため。確認して resume で再開）
+
+  画面からの手動操作（矢印で動かす・ペン上下・原点・枠の角の登録・枠なぞり）は、
+  書いていないとき（待機中・一時停止中・紙の交換待ち）だけ実行する。
 """
 from __future__ import annotations
 
 import time
 from typing import Callable
 
+from pathlib import Path
+
+from .gcode import frame_program
 from .jobs import CANCEL, CANCELLED, DONE, ERROR, NEXT, PAUSE, RESUME, Job, JobQueue
-from .machine import Cancelled, Control, Machine, draw
+from .machine import Cancelled, Control, Machine, draw, run_safely
 from .pipeline import layout_job
-from .settings import Settings
+from .settings import ROOT, Settings, calibration_of, save_calibration
 
 HEARTBEAT = 15.0     # 秒。書いている最中も、この間隔で「生きている」を伝える
 
 
 class Worker:
     def __init__(self, queue: JobQueue, machine: Machine, settings: Settings,
-                 log: Callable[[str], None] = print, sleep: Callable[[float], None] = time.sleep):
+                 log: Callable[[str], None] = print, sleep: Callable[[float], None] = time.sleep,
+                 calibration_path: str | Path | None = None):
         self.q = queue
+        self.calibration_path = Path(calibration_path) if calibration_path else ROOT / "calibration.json"
         self.machine = machine
         self.s = settings
         self.log = log
@@ -63,15 +71,92 @@ class Worker:
         self._next = False
         while not self._next:
             self.control.checkpoint(self.poll)
-            if not self._next:
-                self.sleep(1.5)
+            if not self._next and not self.do_commands():
+                self.sleep(1.0)
         self._next = False
         self.need_paper = False
 
+    # ── 手動操作 ──
+    def do_commands(self) -> bool:
+        """画面からの手動操作を1つ実行する。実行したら True。"""
+        take = getattr(self.q, "take_command", None)
+        if not take:
+            return False
+        cmd = take()
+        if not cmd:
+            return False
+        kind, args = cmd["kind"], cmd.get("args") or {}
+        self.log(f"手動操作: {kind} {args or ''}")
+        try:
+            result = self._command(kind, args)
+            ok = True
+        except Exception as e:
+            ok, result = False, {"message": f"{e}"}
+            self.log(f"  失敗: {e}")
+        try:
+            result.setdefault("calibration", calibration_of(self.s))
+            self.q.finish_command(cmd["id"], ok, result)
+        except Exception as e:
+            self.log(f"  結果を返せませんでした: {e}")
+        return True
+
+    def _save_calibration(self, **changes):
+        self.s = save_calibration(self.s, self.calibration_path, **changes)
+        self.publish_calibration()
+
+    def _command(self, kind: str, args: dict) -> dict:
+        m, s = self.machine, self.s
+        if not hasattr(m, "position"):
+            raise RuntimeError("この機械は手動操作に対応していません")
+
+        def here(msg: str) -> dict:
+            x, y = m.position()
+            return {"message": msg, "x": round(x, 2), "y": round(y, 2)}
+
+        if kind == "position":
+            return here("いまの位置です")
+        if kind == "jog":
+            dx = max(-100.0, min(100.0, float(args.get("dx", 0))))
+            dy = max(-100.0, min(100.0, float(args.get("dy", 0))))
+            x, y = m.jog(dx, dy, s)
+            return {"message": "動かしました", "x": round(x, 2), "y": round(y, 2)}
+        if kind == "pen":
+            z = {"down": s.pen_down_z, "up": s.pen_up_z, "lift": s.travel_z}[args.get("to", "up")]
+            run_safely(m, ["G90", f"G1 Z{z:.2f} F{s.pen_feed}", f"G4 P{s.dwell_down:.3f}"], s, log=self.log)
+            return here({"down": "ペンを下ろしました", "up": "ペンを上げました",
+                         "lift": "ペンを高く上げました"}[args.get("to", "up")])
+        if kind == "set_origin":
+            # いまのペン位置＝便箋の書ける枠の左下。ここを原点(0,0)にし、枠の左下も (0,0) にする（幅・高さはそのまま）
+            m.zero_xy()
+            self._save_calibration(frame_x0=0.0, frame_y0=0.0)
+            return here("ここを原点（枠の左下）にしました")
+        if kind == "set_top_right":
+            x, y = m.position()
+            w, h = round(x - s.frame_x0, 2), round(y - s.frame_y0, 2)
+            if w < 50 or h < 50:
+                raise RuntimeError(f"枠が小さすぎます（幅{w}mm・高さ{h}mm）。先に左下で「ここを原点にする」を押し、"
+                                   "そのあと右上の角へ動かしてください")
+            self._save_calibration(frame_w=w, frame_h=h)
+            return {"message": f"枠を登録しました（幅{w}mm・高さ{h}mm）", "x": round(x, 2), "y": round(y, 2)}
+        if kind == "goto":
+            target = args.get("to", "bottom_left")
+            tx, ty = {"bottom_left": (s.frame_x0, s.frame_y0), "top_right": (s.frame_right, s.frame_top),
+                      "park": (s.park_x, s.park_y)}[target]
+            run_safely(m, ["G21", "G90", f"G1 Z{s.travel_z:.2f} F{s.pen_feed}", f"G4 P{s.dwell_up:.3f}",
+                           f"G0 X{tx:.2f} Y{ty:.2f}", f"G1 Z{s.pen_up_z:.2f} F{s.pen_feed}"], s, log=self.log)
+            return here({"bottom_left": "枠の左下へ動かしました", "top_right": "枠の右上へ動かしました",
+                         "park": "書き終わりの位置へ戻しました"}[target])
+        if kind == "frame":
+            run_safely(m, frame_program(s), s, log=self.log)
+            return here("枠をなぞりました")
+        raise RuntimeError(f"知らない操作: {kind}")
+
     # ── 1周 ──
     def step(self) -> bool:
-        """1周ぶん動く。Job を処理したら True。"""
+        """1周ぶん動く。Job か手動操作を処理したら True。"""
         self.poll()
+        if self.do_commands():
+            return True
         if self.control.paused:
             self.set_state("一時停止中")
             return False
@@ -135,7 +220,7 @@ class Worker:
             except Exception as e:
                 self.log(f"校正値を送れませんでした（続行）: {e}")
 
-    def run_forever(self, poll_seconds: float = 3.0):
+    def run_forever(self, poll_seconds: float = 1.0):
         self.log("worker を開始しました（Ctrl+C で停止）")
         self.publish_calibration()
         try:

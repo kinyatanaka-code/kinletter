@@ -229,15 +229,93 @@ function renderRobot(r) {
     ? (r.job ? `No.${r.job} を処理中` : "") + (r.at ? `　最終連絡 ${r.at}` : "")
     : "ロボットPCで START.bat worker を起動すると、ここがオンラインになります。";
   $("paperCallout").hidden = !(r.online && r.state === "紙の交換待ち");
-  const c = r.calibration;
+  robotNow = r;
+  renderCalib(r.calibration, r.calibration_at);
+  setManualEnabled();
+}
+
+function renderCalib(c, at) {
   $("calib").innerHTML = c ? `
-    <dt>枠</dt><dd>左下 (${c.frame_x0}, ${c.frame_y0}) ・ ${c.frame_w}×${c.frame_h}mm</dd>
+    <dt>枠</dt><dd>左下 (${c.frame_x0}, ${c.frame_y0}) ・ 幅${c.frame_w} × 高さ${c.frame_h}mm</dd>
     <dt>罫線</dt><dd>${c.rule_pitch}mm</dd>
     <dt>ペン</dt><dd>接地Z${c.pen_down_z} / 上げZ${c.pen_up_z}</dd>
-    <dt>傾き補正</dt><dd>${c.skew_comp}</dd>
-    <dt>受信</dt><dd>${esc(r.calibration_at)}</dd>` : `<dt>受信</dt><dd>まだ届いていません</dd>`;
+    <dt>受信</dt><dd>${esc(at || "")}</dd>` : `<dt>受信</dt><dd>まだ届いていません</dd>`;
 }
 function loadRobot() { refreshStatus(); }
+
+// ───────── 位置合わせ（手動操作）─────────
+let robotNow = { online: false, state: "" };
+let manualBusy = false;
+let step = 1;
+const MANUAL_MSG = {
+  position: "位置を読んでいます…", jog: "動かしています…", pen: "ペンを動かしています…",
+  set_origin: "原点を合わせています…", set_top_right: "枠を登録しています…",
+  goto: "動かしています…", frame: "枠をなぞっています（20秒ほど）…",
+};
+
+function manualAllowed() {
+  return robotNow.online && robotNow.state !== "書き込み中";
+}
+
+function setManualEnabled() {
+  const ok = manualAllowed() && !manualBusy;
+  document.querySelectorAll("#manualCard button").forEach((b) => (b.disabled = !ok));
+  if (!robotNow.online) $("manualHint").textContent = "ロボットPCで START.bat worker を起動すると動かせます。";
+  else if (robotNow.state === "書き込み中") $("manualHint").textContent = "書いている最中は動かせません。";
+  else $("manualHint").textContent = "PC ではキーボードの矢印キーでも動かせます。";
+}
+
+function showPos(r) {
+  if (r && typeof r.x === "number") { $("posX").textContent = r.x.toFixed(1); $("posY").textContent = r.y.toFixed(1); }
+}
+
+async function manual(kind, args = {}) {
+  if (manualBusy || !manualAllowed()) return;
+  manualBusy = true; setManualEnabled();
+  const msg = $("manualMsg");
+  msg.className = "msg"; msg.textContent = MANUAL_MSG[kind] || "送っています…";
+  try {
+    const { id } = await api("/api/manual", { kind, args });
+    const limit = Date.now() + (kind === "frame" ? 90000 : 40000);
+    while (Date.now() < limit) {
+      await new Promise((r) => setTimeout(r, 400));
+      const r = await api(`/api/manual/${id}`);
+      if (r.status === "done" || r.status === "error" || r.status === "expired") {
+        if (r.status === "expired") throw new Error("ロボットPCが受け取りませんでした。もう一度押してください");
+        showPos(r.result);
+        msg.className = r.status === "done" ? "msg ok" : "msg ng";
+        msg.textContent = r.result.message || (r.status === "done" ? "できました" : "できませんでした");
+        if (r.result.calibration) renderCalib(r.result.calibration, "いま");
+        return;
+      }
+    }
+    throw new Error("ロボットPCからの返事がありません");
+  } catch (e) {
+    msg.className = "msg ng"; msg.textContent = e.message;
+  } finally {
+    manualBusy = false; setManualEnabled();
+  }
+}
+
+document.querySelectorAll("#stepSel [data-step]").forEach((b) => b.addEventListener("click", () => {
+  step = Number(b.dataset.step);
+  document.querySelectorAll("#stepSel [data-step]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+}));
+document.querySelectorAll("[data-jog]").forEach((b) => b.addEventListener("click", () => {
+  const [sx, sy] = b.dataset.jog.split(",").map(Number);
+  manual("jog", { dx: sx * step, dy: sy * step });
+}));
+document.querySelectorAll("[data-m]").forEach((b) => b.addEventListener("click", () => {
+  const args = b.dataset.to ? { to: b.dataset.to } : {};
+  manual(b.dataset.m, args);
+}));
+document.addEventListener("keydown", (e) => {
+  if ($("tab-robot").hidden || ["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+  const dir = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+  if (!dir) return;
+  e.preventDefault();
+  manual("jog", { dx: dir[0] * step, dy: dir[1] * step });
+});
 
 document.querySelectorAll("[data-act]").forEach((b) => b.addEventListener("click", async () => {
   const act = b.dataset.act;

@@ -36,6 +36,7 @@ class Settings:
     pen_feed: int = 8000            # ペン上下の速さ
     feed: int = 6000                # 描画の速さ
     travel_feed: int = 0            # 渡りの速さ。0=G0(最高速)。脱調するなら値を入れる
+    jog_feed: int = 3000            # 画面の矢印で動かすときの速さ
     dwell_up: float = 0.05          # ペン上げ後の待ち(秒)
     dwell_down: float = 0.02        # ペン下げ後の待ち(秒)
 

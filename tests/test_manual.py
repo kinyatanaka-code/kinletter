@@ -1,0 +1,133 @@
+"""画面からの手動操作（位置・ジョグ・原点・枠の登録）"""
+import json
+import re
+import time
+from dataclasses import replace
+
+import pytest
+
+from kinletter.jobs.sqlite import SQLiteQueue
+from kinletter.machine import UnsafeProgram
+from kinletter.machine.fake import FakeMachine, FakeSerial
+from kinletter.machine.grbl import GrblMachine
+from kinletter.worker import Worker
+
+
+class GrblSim:
+    """GRBL のふり：機械座標・G54 オフセット・$10（WPos/MPos 表示）・$J ジョグ・G10 L2 を扱う。"""
+
+    def __init__(self, mpos=(525.0, 40.0)):
+        self.mpos = list(mpos)
+        self.wco = [0.0, 0.0]
+        self.report_mpos = False        # $10=0 → WPos 表示（ポニーの設定）
+        self.lines = []
+
+    def __call__(self, line):
+        self.lines.append(line)
+        if line == "?":
+            if self.report_mpos:
+                return f"<Idle|MPos:{self.mpos[0]:.3f},{self.mpos[1]:.3f},0.000|FS:0,0|WCO:{self.wco[0]:.3f},{self.wco[1]:.3f},0.000>"
+            w = [self.mpos[i] - self.wco[i] for i in range(2)]
+            return f"<Idle|WPos:{w[0]:.3f},{w[1]:.3f},0.000|FS:0,0>"
+        if line.startswith("$10="):
+            self.report_mpos = line.endswith("1")
+        elif line.startswith("$J=G91"):
+            dx = float(re.search(r"X(-?[\d.]+)", line).group(1))
+            dy = float(re.search(r"Y(-?[\d.]+)", line).group(1))
+            self.mpos[0] += dx
+            self.mpos[1] += dy
+        elif line.startswith("G10 L2 P1"):
+            self.wco = [float(re.search(r"X(-?[\d.]+)", line).group(1)),
+                        float(re.search(r"Y(-?[\d.]+)", line).group(1))]
+        return "ok"
+
+
+@pytest.fixture
+def no_sleep(monkeypatch):
+    monkeypatch.setattr("kinletter.machine.grbl.time.sleep", lambda _: None)
+
+
+def _grbl(sim):
+    return GrblMachine(port="TEST", serial_factory=lambda: FakeSerial(reply=sim))
+
+
+def test_grbl_zero_and_jog(s, no_sleep):
+    """電源を入れた位置がでたらめ（X525）でも、原点合わせのあとは 0,0 から動ける。"""
+    sim = GrblSim(mpos=(525.0, 40.0))
+    g = _grbl(sim)
+    assert g.position() == (525.0, 40.0)
+    with pytest.raises(UnsafeProgram):          # 原点がずれたままのジョグは止める
+        g.jog(5, 0, s)
+    assert g.zero_xy() == (0.0, 0.0)
+    assert not sim.report_mpos                  # $10 は元に戻す
+    assert "G10 L2 P1 X525.000 Y40.000" in sim.lines
+    assert g.jog(10, 5, s) == (10.0, 5.0)
+    assert any(l.startswith("$J=G91 G21 X10.000 Y5.000") for l in sim.lines)
+
+
+def test_grbl_position_in_mpos_mode(no_sleep):
+    sim = GrblSim(mpos=(30.0, 50.0))
+    sim.report_mpos, sim.wco = True, [10.0, 20.0]
+    assert _grbl(sim).position() == (20.0, 30.0)
+
+
+def _worker(tmp_path, s, m):
+    q = SQLiteQueue(tmp_path / "q.db")
+    w = Worker(q, m, s, log=lambda _: None, sleep=lambda _: None, calibration_path=tmp_path / "calibration.json")
+    return q, w
+
+
+def _run(q, w, kind, **args):
+    cid = q.add_command(kind, args)
+    assert w.do_commands()
+    return q.get_command(cid)
+
+
+def test_measure_frame_from_screen(tmp_path, s):
+    """左下で原点 → 右上へジョグ → 右上を登録、で枠が決まり、calibration.json に残る。"""
+    q, w = _worker(tmp_path, s, FakeMachine(mpos=(300.0, 80.0)))
+    c = _run(q, w, "set_origin")
+    assert c["status"] == "done" and (c["result"]["x"], c["result"]["y"]) == (0.0, 0.0)
+    _run(q, w, "jog", dx=100, dy=0)
+    _run(q, w, "jog", dx=30, dy=90)
+    _run(q, w, "jog", dx=0, dy=90)
+    c = _run(q, w, "set_top_right")
+    assert c["status"] == "done", c["result"]
+    saved = json.loads((tmp_path / "calibration.json").read_text())
+    assert (saved["frame_x0"], saved["frame_y0"], saved["frame_w"], saved["frame_h"]) == (0.0, 0.0, 130.0, 180.0)
+    assert w.s.frame_w == 130.0
+    assert q.calibration()["values"]["frame_h"] == 180.0      # 画面のプレビューにも届く
+
+
+def test_top_right_needs_origin_first(tmp_path, s):
+    q, w = _worker(tmp_path, s, FakeMachine(mpos=(5.0, 5.0)))
+    c = _run(q, w, "set_top_right")
+    assert c["status"] == "error" and "小さすぎます" in c["result"]["message"]
+
+
+def test_unsafe_jog_is_refused(tmp_path, s):
+    m = FakeMachine(mpos=(500.0, 0.0))
+    q, w = _worker(tmp_path, s, m)
+    c = _run(q, w, "jog", dx=1, dy=0)
+    assert c["status"] == "error" and "可動域の外" in c["result"]["message"]
+    assert m.mpos == [500.0, 0.0]
+
+
+def test_goto_and_frame_trace(tmp_path, s):
+    s = replace(s, frame_x0=0.0, frame_y0=0.0, frame_w=120.0, frame_h=180.0)
+    m = FakeMachine()
+    q, w = _worker(tmp_path, s, m)
+    c = _run(q, w, "goto", to="top_right")
+    assert (c["result"]["x"], c["result"]["y"]) == (120.0, 180.0)
+    c = _run(q, w, "frame")
+    assert c["status"] == "done"
+    assert all(f"Z{s.travel_z:.2f}" in ln for ln in m.programs[-1] if " Z" in ln)   # なぞりはペンを上げたまま
+
+
+def test_old_commands_are_dropped(tmp_path, s):
+    q, w = _worker(tmp_path, s, FakeMachine())
+    cid = q.add_command("jog", {"dx": 5, "dy": 0})
+    with q._conn() as c:
+        c.execute("UPDATE commands SET created=? WHERE id=?", (time.time() - 60, cid))
+    assert not w.do_commands()
+    assert q.get_command(cid)["status"] == "expired"

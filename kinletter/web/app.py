@@ -23,7 +23,7 @@ from pathlib import Path
 
 from flask import Flask, jsonify, redirect, request, send_from_directory, session
 
-from ..jobs import ACTIONS, CANCELLED, DONE, DRAFT, ERROR, QUEUED, STATUSES, Job
+from ..jobs import ACTIONS, CANCELLED, COMMANDS, DONE, DRAFT, ERROR, QUEUED, STATUSES, Job
 from ..jobs.sqlite import SQLiteQueue
 from ..pipeline import layout_job
 from ..preview import to_svg
@@ -227,6 +227,29 @@ def create_app(settings: Settings | None = None, env: dict | None = None) -> Fla
         q.send_action(action)
         return jsonify(ok=True)
 
+    @app.post("/api/manual")
+    @login_required
+    def manual():
+        """画面の手動操作（矢印・ペン・原点・枠）をロボットPCへ。結果は /api/manual/<id> で見る。"""
+        d = request.get_json(force=True) or {}
+        kind = d.get("kind", "")
+        if kind not in COMMANDS:
+            return jsonify(error="知らない操作"), 400
+        robot = robot_view()
+        if not robot["online"]:
+            return jsonify(error="ロボットPCがオフラインです（START.bat worker を起動してください）"), 409
+        if robot.get("state") == "書き込み中":
+            return jsonify(error="書いている最中は手動で動かせません"), 409
+        return jsonify(id=q.add_command(kind, d.get("args") or {}))
+
+    @app.get("/api/manual/<int:cid>")
+    @login_required
+    def manual_result(cid):
+        c = q.get_command(cid)
+        if not c:
+            return jsonify(error="ありません"), 404
+        return jsonify(status=c["status"], result=c["result"])
+
     @app.post("/api/ai/body")
     @login_required
     def ai_body():
@@ -304,6 +327,21 @@ def create_app(settings: Settings | None = None, env: dict | None = None) -> Fla
             q.set_worker_state(str(d.get("state", ""))[:40], str(d.get("job", ""))[:20])
             return jsonify(ok=True)
         return jsonify(q.worker_state())
+
+    @app.post("/api/robot/commands/take")
+    @robot_required
+    def r_take_command():
+        return jsonify(command=q.take_command())
+
+    @app.post("/api/robot/commands/<int:cid>")
+    @robot_required
+    def r_finish_command(cid):
+        d = request.get_json(force=True) or {}
+        result = d.get("result") or {}
+        q.finish_command(cid, bool(d.get("ok")), result)
+        if result.get("calibration"):
+            q.publish_calibration(calibration_values(result["calibration"]))
+        return jsonify(ok=True)
 
     @app.post("/api/robot/calibration")
     @robot_required

@@ -101,7 +101,7 @@
       <h2>いまのロボット</h2>
       <div class="state-big"><span class="dot" id="stDot"></span><span id="stText">—</span></div>
       <div class="state-sub" id="stSub"></div>
-      <div class="callout" id="paperCallout" hidden>1枚書き終わりました。紙を新しい便箋に替え、ヘッドの位置を確かめてから「紙を替えた」を押してください。</div>
+      <div class="callout" id="paperCallout" hidden>1枚書き終わりました。新しい便箋に替えて、位置がずれていれば右の「位置合わせ」で原点を合わせ直してから「紙を替えた」を押してください。</div>
       <div class="ctrl">
         <button class="btn primary next" data-act="next">紙を替えた（次の1枚へ）</button>
         <button class="btn" data-act="pause">一時停止</button>
@@ -110,16 +110,49 @@
       </div>
       <p class="hint">合図はロボットPCが次の区切り（数秒以内）で受け取ります。エラーで止まったときは、紙と機械を確かめてから「再開」。</p>
     </div>
-    <div class="card">
-      <h2>書く前に（ロボットPCの前で）</h2>
-      <ol class="steps">
-        <li>便箋とペンをセットする</li>
-        <li>電源OFF → ヘッドを手で便箋の左下の角へ → 電源ON（ここが原点）</li>
-        <li>ロボットPCで <code>START.bat worker</code></li>
+    <div class="card" id="manualCard">
+      <h2>位置合わせ（ここからロボットを動かせます）</h2>
+      <div class="pos-row">
+        <div class="pos"><span>X</span><b id="posX">—</b><span>Y</span><b id="posY">—</b><small>mm</small></div>
+        <button class="btn small" data-m="position">位置を読む</button>
+      </div>
+
+      <div class="jog">
+        <div class="steps-sel" id="stepSel">
+          <span>1回で</span>
+          <button data-step="0.5">0.5</button><button data-step="1" aria-pressed="true">1</button><button data-step="5">5</button><button data-step="10">10</button><button data-step="50">50</button>
+          <span>mm</span>
+        </div>
+        <div class="pad">
+          <button class="padbtn up" data-jog="0,1" aria-label="上へ">▲</button>
+          <button class="padbtn left" data-jog="-1,0" aria-label="左へ">◀</button>
+          <button class="padbtn right" data-jog="1,0" aria-label="右へ">▶</button>
+          <button class="padbtn down" data-jog="0,-1" aria-label="下へ">▼</button>
+          <div class="pad-mid">便箋の<br>向き</div>
+        </div>
+        <div class="pen-row">
+          <button class="btn small" data-m="pen" data-to="down">ペンを下ろす（点で確かめる）</button>
+          <button class="btn small" data-m="pen" data-to="up">ペンを上げる</button>
+        </div>
+      </div>
+
+      <ol class="setup">
+        <li><b>毎回：</b>矢印でペン先を、便箋の<b>書ける枠の左下の角</b>へ合わせる
+          <button class="btn primary wide" data-m="set_origin">ここを原点（枠の左下）にする</button></li>
+        <li><b>はじめてと、便箋を変えたとき：</b>矢印で<b>枠の右上の角</b>へ合わせる
+          <button class="btn wide" data-m="set_top_right">ここを枠の右上にする</button></li>
+        <li><b>確かめる：</b>ペンを上げたまま枠をなぞります
+          <div class="row" style="margin-top:8px">
+            <button class="btn small" data-m="frame">枠をなぞる</button>
+            <button class="btn small" data-m="goto" data-to="bottom_left">左下へ</button>
+            <button class="btn small" data-m="goto" data-to="top_right">右上へ</button>
+          </div></li>
       </ol>
-      <h2 style="margin-top:22px">ロボットPCの校正値</h2>
+      <div class="msg" id="manualMsg"></div>
+      <p class="hint" id="manualHint">PC ではキーボードの矢印キーでも動かせます。</p>
+
+      <h2 style="margin-top:20px">いまの枠（ロボットPCの校正値）</h2>
       <dl class="kv" id="calib"><dt>受信</dt><dd>まだ届いていません</dd></dl>
-      <p class="hint">プレビューはこの値で配置しています（worker を起動すると送られてきます）。</p>
     </div>
   </section>
 </main>

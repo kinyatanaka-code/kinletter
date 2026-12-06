@@ -150,6 +150,28 @@ dl.kv dd { margin: 0; }
 ol.steps { padding-left: 1.2em; margin: 0; line-height: 1.9; font-size: 14px; color: var(--ink-2); }
 h2 { font-size: 15px; margin: 0 0 14px; }
 
+/* ── 位置合わせ ── */
+.pos-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.pos { display: flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }
+.pos span { color: var(--muted); font-size: 13px; }
+.pos b { font-size: 22px; min-width: 72px; }
+.pos small { color: var(--muted); }
+.jog { display: grid; justify-items: center; gap: 12px; padding: 14px; border-radius: 12px; background: #fcfaf4; border: 1px dashed var(--line); }
+.steps-sel { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); }
+.steps-sel button { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 4px 10px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.steps-sel button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); border-color: var(--ink); }
+.pad { display: grid; grid-template-columns: 64px 64px 64px; grid-template-rows: 56px 56px 56px; gap: 6px; }
+.padbtn { border: 1px solid var(--line); background: #fff; border-radius: 12px; font-size: 20px; color: var(--ink); cursor: pointer; }
+.padbtn:hover:not(:disabled) { border-color: var(--ink-2); }
+.padbtn:active:not(:disabled) { background: var(--chip); }
+.padbtn:disabled, .steps-sel button:disabled { opacity: .45; cursor: default; }
+.pad .up { grid-area: 1 / 2; } .pad .left { grid-area: 2 / 1; } .pad .right { grid-area: 2 / 3; } .pad .down { grid-area: 3 / 2; }
+.pad-mid { grid-area: 2 / 2; display: grid; place-items: center; text-align: center; font-size: 11px; color: var(--muted); line-height: 1.3; }
+.pen-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+ol.setup { padding-left: 1.2em; margin: 16px 0 0; display: grid; gap: 14px; font-size: 14px; color: var(--ink-2); line-height: 1.7; }
+ol.setup .btn.wide { margin-top: 8px; }
+ol.setup .row .btn { flex: 1; }
+
 /* ── モーダル ── */
 .modal { position: fixed; inset: 0; background: rgba(20, 24, 40, .45); display: grid; place-items: center; z-index: 50; padding: 20px; }
 .modal .card { width: min(620px, 100%); max-height: 92vh; overflow: auto; }
