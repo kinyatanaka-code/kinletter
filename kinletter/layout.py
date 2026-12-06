@@ -63,6 +63,9 @@ def rows_for(h: float, s: Settings) -> int:
 def columns_from_paragraphs(paras: list[Paragraph], rows: int) -> list[Column]:
     cols: list[Column] = []
     for p in paras:
+        if not p.text.strip():                 # 空行＝1列あける
+            cols.append(Column(""))
+            continue
         for t in wrap_paragraph("　" * p.indent + p.text, rows):
             cols.append(Column(t, bottom=p.bottom))
     return cols

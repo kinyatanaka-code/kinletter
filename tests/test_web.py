@@ -50,7 +50,8 @@ def test_login_required(app):
 def test_preview_and_submit(client):
     d = {"company": "株式会社テスト", "recipient": "山田太郎", "body": BODY, "copies": 2}
     pv = client.post("/api/preview", json=d).get_json()
-    assert pv["ok"] and pv["svg"].startswith("<svg") and "拝啓" in pv["layout_text"]
+    assert pv["ok"] and pv["svg"].startswith("<svg")
+    assert "拝啓" not in pv["layout_text"] and pv["layout_text"].startswith(BODY[:10])   # 書いたとおり（型を付けない）
     job = client.post("/api/jobs", json=d).get_json()["job"]
     assert job["status"] == QUEUED and job["copies"] == 2
 

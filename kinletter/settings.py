@@ -95,6 +95,7 @@ class Settings:
     sheets_key: str = "secrets/service_account.json"
 
     # ── 文面 ──
+    letter_template: bool = False    # True で拝啓〜敬具・日付・差出人・宛名を自動で付ける。False は書いたとおりに書く
     sender: str = "株式会社ネオキャリア"
     ai_model: str = "claude-sonnet-5-5"
 

@@ -46,7 +46,7 @@ $("robotPill").addEventListener("click", () => {
 // ───────── 手紙を作る ─────────
 function letterData() {
   return {
-    company: $("company").value, recipient: $("recipient").value, body: $("body").value,
+    body: $("body").value,
     copies: $("copies").value, mode, layout: $("layout").value, h: $("h").value,
   };
 }
@@ -87,7 +87,7 @@ function schedulePreview() {
   clearTimeout(pvTimer);
   pvTimer = setTimeout(preview, 900);
 }
-["company", "recipient", "body", "layout", "h"].forEach((id) => $(id).addEventListener("input", () => {
+["body", "layout", "h"].forEach((id) => $(id).addEventListener("input", () => {
   if (id === "body") $("bodyCount").textContent = `${$("body").value.replace(/\s/g, "").length}字`;
   $("composeMsg").textContent = "";
   schedulePreview();
@@ -103,7 +103,7 @@ document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("clic
 
 async function fillLayout() {
   const d = { ...letterData(), mode: "auto" };
-  if (!d.body.trim()) { toast("先に主文を入れてください"); return; }
+  if (!d.body.trim()) { toast("先に本文を入れてください"); return; }
   const pv = await api("/api/preview", d);
   $("layout").value = pv.layout_text || "";
   $("h").value = "";
@@ -119,7 +119,7 @@ $("submitBtn").addEventListener("click", async () => {
     msg.className = "msg ok";
     msg.textContent = job.status === "draft" ? `依頼しました（No.${job.id}）。承認されたら書きます。`
                                               : `依頼しました（No.${job.id}）。順番に書きます。`;
-    ["company", "recipient", "body", "layout", "situation"].forEach((id) => ($(id).value = ""));
+    ["body", "layout", "situation"].forEach((id) => ($(id).value = ""));
     $("copies").value = 1; $("bodyCount").textContent = "0字";
     refreshStatus();
   } catch (e) {
@@ -135,7 +135,7 @@ $("aiBtn").addEventListener("click", async () => {
   btn.disabled = true; btn.textContent = "作っています…";
   try {
     const { body } = await api("/api/ai/body", {
-      company: $("company").value, recipient: $("recipient").value, situation: $("situation").value,
+      situation: $("situation").value,
     });
     $("body").value = body;
     $("body").dispatchEvent(new Event("input"));
@@ -165,6 +165,13 @@ function jobButtons(j) {
   return b.join("");
 }
 
+function jobTitle(j) {
+  const to = [j.company, j.recipient].filter(Boolean).join(" ");
+  if (to) return to;
+  const head = String(j.body || j.layout || "").replace(/\s+/g, " ").trim();
+  return head || "（本文なし）";
+}
+
 function renderJobs() {
   const show = FILTERS[filter];
   const list = jobs.filter((j) => !show || show.includes(j.status));
@@ -172,8 +179,8 @@ function renderJobs() {
     <div class="card job">
       <div class="job-id">No.<b>${esc(j.id)}</b></div>
       <div class="job-main">
-        <div class="job-to">${esc(j.company || "（会社名なし）")} ${esc(j.recipient)}</div>
-        <div class="job-body">${esc(j.body || "（手動レイアウト）")}</div>
+        <div class="job-to">${esc(jobTitle(j))}</div>
+        ${(j.company || j.recipient) ? `<div class="job-body">${esc(j.body || "")}</div>` : ""}
         <div class="job-meta">${j.staff ? esc(j.staff) + " ・ " : ""}${esc(j.created_at)} ・ ${j.done_copies}/${j.copies}枚</div>
         ${j.note ? `<div class="job-note">${esc(j.note)}</div>` : ""}
       </div>
@@ -195,7 +202,7 @@ $("jobs").addEventListener("click", async (ev) => {
 
 async function openPreview(id) {
   const j = jobs.find((x) => String(x.id) === String(id));
-  $("modalTitle").textContent = `No.${id} ${j ? `${j.company} ${j.recipient}` : ""}`;
+  $("modalTitle").textContent = `No.${id}`;
   $("modalPaper").innerHTML = `<div class="pv-empty">計算中…</div>`;
   $("modalProblems").hidden = true;
   $("modal").hidden = false;

@@ -48,3 +48,12 @@ def test_compose_structure():
     assert texts[-4] == "敬具" and paras[-4].bottom
     assert texts[-3] == "令和八年十二月五日"
     assert paras[-2].bottom and texts[-1] == "株式会社テスト　山田太郎　様"
+
+
+def test_plain_keeps_what_was_typed():
+    from kinletter.letter import plain
+    paras = plain("\n先日はありがとうございました。\n\n　今後ともよろしくお願いいたします。\n\n")
+    assert [p.text for p in paras] == ["先日はありがとうございました。", "", "　今後ともよろしくお願いいたします。"]
+    import pytest
+    with pytest.raises(ValueError):
+        plain(" \n \n")

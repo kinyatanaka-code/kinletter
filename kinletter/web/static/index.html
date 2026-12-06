@@ -36,19 +36,14 @@
     <div class="compose">
       <div class="left-col">
       <div class="card form-card">
-        <div class="row">
-          <label>会社名<input id="company" placeholder="株式会社テスト"></label>
-          <label>宛名<input id="recipient" placeholder="山田太郎（空なら御中）"></label>
-        </div>
-
-        <label>主文 <span class="counter" id="bodyCount">0字</span>
-          <textarea id="body" rows="8" placeholder="先日は貴重なお時間をいただき、誠にありがとうございました。…"></textarea>
+        <label>本文 <span class="counter" id="bodyCount">0字</span>
+          <textarea id="body" rows="10" placeholder="ここに書いたとおりに、便箋へ縦書きで書きます。"></textarea>
         </label>
-        <p class="hint" style="margin:-8px 0 12px">拝啓・時候のあいさつ・敬具・日付・差出人・宛名は自動で付きます。</p>
+        <p class="hint" style="margin:-8px 0 12px">改行すると次の段落、空行で1列あきます。行頭の全角スペースは字下げになります。</p>
 
         <div class="box" id="aiBox" hidden>
           <input id="situation" placeholder="商談の状況（例：決裁前で止まっている。費用対効果を気にしている）">
-          <div class="actions"><button class="btn small" id="aiBtn">AI で主文を作る</button></div>
+          <div class="actions"><button class="btn small" id="aiBtn">AI で本文を作る</button></div>
         </div>
 
         <details class="more" id="moreBox">
@@ -164,7 +159,7 @@
         </div>
         <ul class="problems" id="pvProblems" hidden></ul>
         <div class="pv-paper" id="pvPaper">
-          <div class="pv-empty">主文を入れると、ここに仕上がりが出ます。</div>
+          <div class="pv-empty">本文を入れると、ここに仕上がりが出ます。</div>
           <span class="pv-busy" id="pvBusy" hidden>計算中…</span>
         </div>
       </div>

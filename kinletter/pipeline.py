@@ -6,7 +6,7 @@ import datetime as _dt
 from .glyphs import GlyphSource
 from .jobs import Job
 from .layout import LayoutResult, auto_layout, manual_layout
-from .letter import compose
+from .letter import compose, plain
 from .settings import Settings
 
 _glyph_cache: dict[tuple, GlyphSource] = {}
@@ -24,5 +24,8 @@ def layout_job(job: Job, s: Settings, date: _dt.date | None = None) -> LayoutRes
     glyphs = glyph_source(s)
     if job.layout.strip():
         return manual_layout(job.layout, glyphs, s, h=job.h or None, seed=job.seed)
-    paras = compose(job.body, job.company, job.recipient, sender=s.sender, date=date)
+    if s.letter_template:
+        paras = compose(job.body, job.company, job.recipient, sender=s.sender, date=date)
+    else:
+        paras = plain(job.body)
     return auto_layout(paras, glyphs, s, seed=job.seed)

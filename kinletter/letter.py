@@ -98,6 +98,18 @@ def compose(body: str, company: str = "", recipient: str = "", sender: str = "",
     return paras
 
 
+def plain(text: str) -> list[Paragraph]:
+    """書いたとおりにする（型を付けない）。1行＝1段落。行頭の全角スペース（字下げ）と空行（1列あける）はそのまま。"""
+    lines = (text or "").replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    while lines and not lines[-1].strip():
+        lines.pop()
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    if not lines:
+        raise ValueError("本文が空です")
+    return [Paragraph(ln.rstrip()) for ln in lines]
+
+
 def to_plain_text(paras: list[Paragraph]) -> str:
     """確認用のプレーンテキスト（段落ごとに改行）。"""
     return "\n".join(("　" * p.indent) + p.text for p in paras)

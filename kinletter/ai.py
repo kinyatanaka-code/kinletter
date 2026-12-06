@@ -35,15 +35,33 @@ def _api_key() -> str:
     return key
 
 
+PLAIN_PROMPT = """あなたは法人営業の「手書きの手紙」を書くプロのコピーライターです。
+書いた文章はそのまま便箋に縦書きで手書きされます（頭語・時候のあいさつ・宛名などは自動で付きません）。
+
+# 方針
+- 商談状況に応じて、相手の背中を押す内容を、押しつけず誠意をもって書く
+- 手書きの強みは「人の手で書かれた誠意」。売り込み一辺倒にせず、相手への配慮と感謝を軸に
+
+# 形式
+- 便箋1枚に収まるよう、全体で250字以内
+- 段落の区切りだけ改行する
+- 出力は便箋に書く文章だけ（見出し・ラベル・説明・マークダウンを付けない）"""
+
+
 def generate_body(company: str, situation: str, s: Settings, recipient: str = "") -> str:
     from anthropic import Anthropic
 
     client = Anthropic(api_key=_api_key())
-    user = (f"## 宛先企業\n{company}\n\n## 宛名\n{recipient or '（担当者様）'}\n\n"
-            f"## 商談状況・相手の心理\n{situation}\n\n"
-            "上記を踏まえ、背中を押す手紙の【主文】（「さて、」に続く部分）を書いてください。")
+    if s.letter_template:
+        system = SYSTEM_PROMPT
+        user = (f"## 宛先企業\n{company}\n\n## 宛名\n{recipient or '（担当者様）'}\n\n"
+                f"## 商談状況・相手の心理\n{situation}\n\n"
+                "上記を踏まえ、背中を押す手紙の【主文】（「さて、」に続く部分）を書いてください。")
+    else:
+        system = PLAIN_PROMPT
+        user = f"## 商談状況・相手の心理\n{situation}\n\n上記を踏まえ、便箋に書く手紙の文章を書いてください。"
     resp = client.messages.create(
         model=s.ai_model, max_tokens=800,
-        system=[{"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}],
+        system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
         messages=[{"role": "user", "content": user}])
     return clean_body("".join(b.text for b in resp.content if b.type == "text"))

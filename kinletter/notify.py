@@ -143,7 +143,11 @@ class Notifier:
 
 
 def job_label(job) -> str:
-    to = " ".join(x for x in (job.company, job.recipient) if x).strip() or "（宛名なし）"
-    if job.recipient and not job.recipient.endswith(("様", "御中", "殿")):
-        to += " 様"
+    to = " ".join(x for x in (job.company, job.recipient) if x).strip()
+    if to:
+        if job.recipient and not job.recipient.endswith(("様", "御中", "殿")):
+            to += " 様"
+    else:                                     # 宛名を入れない使い方では、本文の書き出しで見分ける
+        head = " ".join((job.body or job.layout or "").split())
+        to = f"「{head[:16]}{'…' if len(head) > 16 else ''}」"
     return f"No.{job.id} {to}"

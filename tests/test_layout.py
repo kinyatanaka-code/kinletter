@@ -94,3 +94,15 @@ def test_glyphs_are_thread_safe(s):
     [t.start() for t in threads]
     [t.join() for t in threads]
     assert not errors
+
+
+def test_plain_and_template_modes(s, glyphs):
+    """既定は書いたとおり（空行＝1列あける）。letter_template=true で拝啓〜敬具の型を付ける。"""
+    from kinletter.jobs import Job
+    from kinletter.pipeline import layout_job
+    job = Job(id="1", company="株式会社テスト", recipient="山田太郎", body="一行目です。\n\n　三行目です。")
+    res = layout_job(job, s)
+    assert [c.text for c in res.columns] == ["一行目です。", "", "　三行目です。"] and res.ok
+    res = layout_job(job, replace(s, letter_template=True))
+    texts = [c.text for c in res.columns]
+    assert texts[0] == "拝啓" and "敬具" in texts and texts[-1].startswith("株式会社テスト")
