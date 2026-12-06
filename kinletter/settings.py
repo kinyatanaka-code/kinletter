@@ -73,6 +73,8 @@ class Settings:
     # ── 傾き補正 ──
     skew_comp: float = 0.18         # 左端の下がり(mm) ÷ 全幅(mm)
     skew_x: float = 0.0             # 列の下端での左ずれ(mm) ÷ 列の高さ(mm)
+    hidden_x: float = 0.0           # ロボットのくせ：座標で動かしたときの位置の答えのずれ(mm)。「左下」で測る
+    hidden_y: float = 0.0
 
     # ── 手書きゆらぎ ──
     jit_pos: float = 0.10           # 文字位置のゆらぎ(mm)
@@ -133,7 +135,7 @@ PONY_KEYS = {
     "SKEW_X": "skew_x", "SKEW_COMP": "skew_comp", "TRAVEL_FEED": "travel_feed",
 }
 # calibration.json で上書きしてよいキー（誤キーで他を壊さないためのホワイトリスト）
-CALIB_KEYS = set(PONY_KEYS.values())
+CALIB_KEYS = set(PONY_KEYS.values()) | {"hidden_x", "hidden_y"}
 
 _FIELD_TYPES = {f.name: f.type for f in fields(Settings)}
 

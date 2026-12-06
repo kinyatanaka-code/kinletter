@@ -50,6 +50,9 @@ class GrblMachine:
         self._factory = serial_factory     # テストで偽のシリアルを差し込む用
         self.last_status = ""              # いちばん最近の状態行（画面で原因を調べる用）
         self.last_offsets = ""             # いちばん最近の $# の G54・G92（同上）
+        # このロボットのくせ：座標で動かすと、位置の答えより Y が一定量ずれる（実機で -39.4mm）。
+        # 「左下」を押したときに測って原点（G54）側で打ち消し、位置の答えからはこの分を引く。
+        self.hidden = [0.0, 0.0]
 
     # ── 接続 ──
     def _open(self):
@@ -171,10 +174,12 @@ class GrblMachine:
                 mpos = [float(v) for v in f[5:].split(",")]
             elif f.startswith("WPos:"):
                 wpos = [float(v) for v in f[5:].split(",")]
+        hx, hy = self.hidden
         if wpos:
-            return body[0], wpos[0], wpos[1], (wpos[2] if len(wpos) > 2 else 0.0)
+            return body[0], wpos[0] - hx, wpos[1] - hy, (wpos[2] if len(wpos) > 2 else 0.0)
         if mpos:
-            return body[0], mpos[0] - wco[0], mpos[1] - wco[1], (mpos[2] - wco[2] if len(mpos) > 2 else 0.0)
+            return (body[0], mpos[0] - wco[0] - hx, mpos[1] - wco[1] - hy,
+                    (mpos[2] - wco[2] if len(mpos) > 2 else 0.0))
         return None
 
     def _wait_idle3(self, ser, wco: list[float], timeout: float = 30.0) -> tuple[float, float, float]:
@@ -272,12 +277,26 @@ class GrblMachine:
             return self._wait_idle(ser, wco)
         return self._with_session(go)
 
-    def zero_xy(self) -> tuple[float, float]:
+    PROBE = (5.0, 60.0)     # くせを測るときに一度動かす先（紙の左下から、紙の内側）
+
+    def zero_xy(self, s=None) -> tuple[float, float]:
         """いまのペン位置を作業座標の X0 Y0 にする（ペンの高さ Z は変えない）。
-        ポニーと同じく $10=1 で機械座標(MPos)を読み、G10 L2 P1 で G54 オフセットに入れる。"""
+        ポニーと同じく $10=1 で機械座標(MPos)を読み、G10 L2 P1 で G54 オフセットに入れる。
+        s があれば、続けて座標で紙の内側へ一度動かし、着いた位置の答えとのずれ（このロボットのくせ）を測る。
+        ずれていれば原点（G54）をその分ずらして打ち消し、左下へ戻る。"""
         mpat = re.compile(r"MPos:(-?[\d.]+),(-?[\d.]+)")
 
+        def set_g54(ser, x, y):
+            self._stream(ser, [f"G10 L2 P1 X{x:.3f} Y{y:.3f}", "$10=0"])
+            time.sleep(0.2)
+
+        def read(ser):
+            wco = [0.0, 0.0, 0.0]
+            self._warm_wco(ser, wco)
+            return self._wait_idle(ser, wco)
+
         def go(ser, wco):
+            self.hidden = [0.0, 0.0]
             self._wait_idle(ser, wco)
             self._stream(ser, ["$10=1"])
             m = None
@@ -290,13 +309,31 @@ class GrblMachine:
                 self._stream(ser, ["$10=0"])
                 raise MachineError("機械の位置(MPos)を読めませんでした")
             mx, my = float(m.group(1)), float(m.group(2))
-            self._stream(ser, [f"G10 L2 P1 X{mx:.3f} Y{my:.3f}", "$10=0"])
-            time.sleep(0.2)
-            wco2 = [0.0, 0.0, 0.0]
-            self._warm_wco(ser, wco2)
-            x, y = self._wait_idle(ser, wco2)
+            set_g54(ser, mx, my)
+            x, y = read(ser)
             if abs(x) > 0.5 or abs(y) > 0.5:
                 raise MachineError(f"原点を合わせた後の位置が 0,0 になりません（X{x:.2f} Y{y:.2f}）")
+            if s is None:
+                return x, y
+
+            # くせを測る：ペンを上げて紙の内側の点へ座標で動かし、答えとの差を見る
+            px, py = self.PROBE
+            _check_xy(px, py, s)
+            self._stream(ser, ["G21", "G90", f"G1 Z{s.travel_z:.2f} F{s.pen_feed}", f"G4 P{s.dwell_up:.3f}",
+                               f"G0 X{px:.3f} Y{py:.3f}"])
+            rx, ry = read(ser)
+            hx, hy = round(rx - px, 3), round(ry - py, 3)
+            if abs(hx) > 0.3 or abs(hy) > 0.3:
+                if abs(hx) > 80 or abs(hy) > 80:
+                    raise MachineError(f"座標で動かした先が大きくずれます（X{hx:+.1f} Y{hy:+.1f}mm）。電源とUSBを確認してください")
+                set_g54(ser, mx - hx, my - hy)      # 動くときに足されるずれを原点側で打ち消す
+                self.hidden = [hx, hy]
+            else:
+                hx = hy = 0.0
+            self._stream(ser, ["G90", "G0 X0.000 Y0.000"])
+            x, y = read(ser)
+            if abs(x) > 0.5 or abs(y) > 0.5:
+                raise MachineError(f"左下へ戻れません（X{x:.2f} Y{y:.2f}、くせ X{hx:+.1f} Y{hy:+.1f}mm）")
             return x, y
         return self._with_session(go)
 

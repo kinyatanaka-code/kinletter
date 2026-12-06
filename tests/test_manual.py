@@ -16,7 +16,8 @@ from kinletter.worker import Worker
 class GrblSim:
     """GRBL のふり：機械座標・G54 オフセット・$10（WPos/MPos 表示）・$J ジョグ・G10 L2 を扱う。"""
 
-    def __init__(self, mpos=(525.0, 40.0), send_wco=True):
+    def __init__(self, mpos=(525.0, 40.0), send_wco=True, hidden=(0.0, 0.0)):
+        self.hidden = list(hidden)      # 座標で動かすと足される見えないずれ（実機のくせ）
         self.mpos = list(mpos)
         self.wco = [0.0, 0.0]
         self.report_mpos = False        # $10=0 → WPos 表示（ポニーの設定）
@@ -42,8 +43,8 @@ class GrblSim:
             self.mpos[0] += dx
             self.mpos[1] += dy
         elif re.match(r"(G90 )?G[01] X", line):          # 作業座標で動かす
-            self.mpos = [float(re.search(r"X(-?[\d.]+)", line).group(1)) + self.wco[0],
-                         float(re.search(r"Y(-?[\d.]+)", line).group(1)) + self.wco[1]]
+            self.mpos = [float(re.search(r"X(-?[\d.]+)", line).group(1)) + self.wco[0] + self.hidden[0],
+                         float(re.search(r"Y(-?[\d.]+)", line).group(1)) + self.wco[1] + self.hidden[1]]
         elif line.startswith("G10 L2 P1"):
             self.wco = [float(re.search(r"X(-?[\d.]+)", line).group(1)),
                         float(re.search(r"Y(-?[\d.]+)", line).group(1))]
@@ -250,3 +251,24 @@ def test_goto_fixes_short_stop(tmp_path, s):
     r = w._command("goto", {"to": "xy", "x": 131, "y": 170})
     assert (r["x"], r["y"]) == pytest.approx((131.0, 170.0))
     assert "足しました" in r["message"]
+
+
+def test_origin_cancels_hidden_offset(s, no_sleep):
+    """実機のくせ：座標で動かすと Y が 39.4mm 手前に止まる（位置の答えもそこ）。
+    「左下」で測って打ち消すと、右上 (131,170) へ座標で動かしたとき、本当に左下から 131・170 の所へ行く。"""
+    sim = GrblSim(mpos=(10.0, 20.0), hidden=(0.0, -39.4))
+    g = _grbl(sim)
+    assert g.zero_xy(s) == pytest.approx((0.0, 0.0))
+    assert sim.mpos == pytest.approx([10.0, 20.0])            # 左下へ戻っている
+    assert g.hidden == pytest.approx([0.0, -39.4])
+    g.run(["G90", "G0 X131.00 Y170.00"])
+    assert sim.mpos == pytest.approx([141.0, 190.0])          # 実際に左下から (131,170)
+    assert g.position() == pytest.approx((131.0, 170.0))
+
+
+def test_origin_without_hidden_offset(s, no_sleep):
+    sim = GrblSim(mpos=(10.0, 20.0))
+    g = _grbl(sim)
+    assert g.zero_xy(s) == pytest.approx((0.0, 0.0))
+    assert g.hidden == [0.0, 0.0]
+    assert sim.mpos == pytest.approx([10.0, 20.0])

@@ -33,6 +33,8 @@ class Worker:
         self.calibration_path = Path(calibration_path) if calibration_path else ROOT / "calibration.json"
         self.machine = machine
         self.s = settings
+        if hasattr(machine, "hidden"):           # 前回「左下」で測ったロボットのくせ
+            machine.hidden = [settings.hidden_x, settings.hidden_y]
         self.log = log
         self.sleep = sleep
         self.control = Control()
@@ -137,9 +139,12 @@ class Worker:
                          "lift": "ペンを上げました", "hover": "ペンを紙の少し上にしました"}[to])
         if kind == "set_origin":
             # いまのペン位置＝便箋の書ける枠の左下。ここを原点(0,0)にし、枠の左下も (0,0) にする（幅・高さはそのまま）
-            m.zero_xy()
-            self._save_calibration(frame_x0=0.0, frame_y0=0.0)
-            return here("ここを左下（0, 0）にしました")
+            m.zero_xy(s)
+            hx, hy = getattr(m, "hidden", (0.0, 0.0))
+            self._save_calibration(frame_x0=0.0, frame_y0=0.0, hidden_x=hx, hidden_y=hy)
+            extra = (f"。ロボットのくせ（座標で動かすと X{hx:+.1f} Y{hy:+.1f}mm ずれる）を測って打ち消しました"
+                     if hx or hy else "")
+            return here("ここを左下（0, 0）にしました" + extra)
         if kind == "set_top_right":
             x, y = m.position()
             w, h = round(x - s.frame_x0, 2), round(y - s.frame_y0, 2)

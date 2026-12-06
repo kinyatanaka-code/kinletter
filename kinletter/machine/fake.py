@@ -53,7 +53,7 @@ class FakeMachine:
         self.programs.append([f"$J=G91 G21 X{dx:.3f} Y{dy:.3f}"])
         return self.position()
 
-    def zero_xy(self) -> tuple[float, float]:
+    def zero_xy(self, s=None) -> tuple[float, float]:
         self._fail()
         self.offset = list(self.mpos)
         self.programs.append(["G10 L2 P1"])
