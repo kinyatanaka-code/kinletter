@@ -176,10 +176,16 @@ def cmd_action(a, s: Settings):
 def cmd_worker(a, s: Settings):
     from .worker import Worker
     autostart = getattr(a, "autostart", False)
-    if not a.fake and not autostart and not _confirm("worker を起動すると、キューの手紙を順に書きます。", a.yes):
+    if getattr(a, "child", False) or a.fake:
+        # 書く係（子）。--paused なら一時停止で始め、画面の「再開」で書き始める
+        return Worker(open_queue(s), open_machine(s, a.fake), s).run_forever(
+            start_paused=getattr(a, "paused", False) or autostart)
+    if not autostart and not _confirm("worker を起動すると、キューの手紙を順に書きます。", a.yes):
         return 1
-    # 自動起動のときは人が前にいるとは限らないので、一時停止で始め、画面の「再開」で書き始める
-    return Worker(open_queue(s), open_machine(s, a.fake), s).run_forever(start_paused=autostart)
+    # 見張り役（親）：画面の「更新・再起動」で最新版を取り込み、子を起動し直す。落ちても起動し直す
+    from .supervisor import supervise
+    child = ["--settings", a.settings] if a.settings else []
+    return supervise(child, start_paused=autostart)
 
 
 def cmd_frame(a, s: Settings):
@@ -236,7 +242,9 @@ def build_parser() -> argparse.ArgumentParser:
         sp.add_argument("--yes", action="store_true", help="確認を省く（無人運転用）")
         if name == "worker":
             sp.add_argument("--autostart", action="store_true",
-                            help="PC起動時用：確認なしで、一時停止の状態から始める（画面の「再開」で書き始める）")
+                            help="確認なしで、一時停止の状態から始める（画面の「再開」で書き始める）")
+            sp.add_argument("--child", action="store_true", help=argparse.SUPPRESS)    # 見張り役が使う
+            sp.add_argument("--paused", action="store_true", help=argparse.SUPPRESS)
     return p
 
 

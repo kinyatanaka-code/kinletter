@@ -275,7 +275,7 @@ function renderVersion(r, serverV) {
   banner.hidden = !old;
   banner.innerHTML = old ? `ロボットPCが古い版のまま動いています（画面で直したことが効きません）
     <small>「設定」タブ →「更新・再起動」を2回押してください。1分たっても消えなければ、ロボットPCで worker の黒い画面を閉じて
-    INSTALL_AUTOSTART.bat をダブルクリックしてください。</small>` : "";
+    WORKER.bat をダブルクリックしてください。</small>` : "";
 }
 
 function renderNotify(n) {
