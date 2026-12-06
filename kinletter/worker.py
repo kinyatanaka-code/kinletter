@@ -117,7 +117,7 @@ class Worker:
             if hasattr(m, "position3"):
                 x, y, z = m.position3()
                 return {"message": msg, "x": round(x, 2), "y": round(y, 2), "z": round(z, 2),
-                        "raw": getattr(m, "last_status", "")}
+                        "raw": (getattr(m, "last_status", "") + " " + getattr(m, "last_offsets", "")).strip()}
             x, y = m.position()
             return {"message": msg, "x": round(x, 2), "y": round(y, 2)}
 

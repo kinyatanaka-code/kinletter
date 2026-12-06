@@ -49,6 +49,7 @@ class GrblMachine:
         self.timeout = timeout
         self._factory = serial_factory     # テストで偽のシリアルを差し込む用
         self.last_status = ""              # いちばん最近の状態行（画面で原因を調べる用）
+        self.last_offsets = ""             # いちばん最近の $# の G54・G92（同上）
 
     # ── 接続 ──
     def _open(self):
@@ -196,10 +197,10 @@ class GrblMachine:
         x, y, _ = self._wait_idle3(ser, wco, timeout)
         return x, y
 
-    @staticmethod
-    def _offsets(ser) -> list[float] | None:
+    def _offsets(self, ser) -> list[float] | None:
         """`$#` で作業座標のずれ（G54 ＋ G92）を GRBL から直接もらう。読めなければ None。
         状態行の WCO は時々しか来ない（来ない機種もある）ので、こちらを先に使う。"""
+        self.last_offsets = ""
         try:
             ser.reset_input_buffer()
             ser.write(b"$#\n")
@@ -210,6 +211,7 @@ class GrblMachine:
                     break
                 m = re.match(r"\[(G54|G92):(-?[\d.]+),(-?[\d.]+)(?:,(-?[\d.]+))?", line)
                 if m:
+                    self.last_offsets = (self.last_offsets + " " + line).strip()
                     got[m.group(1)] = [float(m.group(2)), float(m.group(3)), float(m.group(4) or 0)]
             if "G54" not in got:
                 return None
