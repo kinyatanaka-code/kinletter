@@ -237,7 +237,7 @@ async function refreshStatus() {
 
 // 状態ごとに「いま押すボタン」を1つだけ大きく出す
 const MAIN = {
-  "一時停止中":   { help: "紙とペンをセットし、「位置合わせ」で紙の左下に合わせてから書き始めます。", main: ["resume", "書き始める"] },
+  "一時停止中":   { help: "紙とペンをセットし、本文の上の「位置合わせ」で紙の左下に合わせてから書き始めます。", main: ["resume", "書き始める"] },
   "待機中":       { help: "依頼が来たら自動で書きます。", sub: [["pause", "一時停止"]] },
   "書き込み中":   { help: "", main: ["pause", "一時停止"], sub: [["cancel", "いまの1通を中止"]] },
   "紙の交換待ち": { help: "1枚書き終わりました。新しい便箋に替えて押してください。", main: ["next", "紙を替えた"], sub: [["cancel", "いまの1通を中止"]] },
@@ -245,10 +245,8 @@ const MAIN = {
   "再起動中":     { help: "ロボットPCが最新版を取り込んでいます。1分ほどで戻ります。" },
 };
 
-let alignOpened = false;
 function renderRobot(r) {
   robotNow = r;
-  if (!alignOpened && r.online && r.state === "一時停止中") { $("alignBox").open = true; alignOpened = true; }
   $("stDot").className = dotClass(r);
   $("stText").textContent = r.online ? r.state : "オフライン";
   const m = r.online ? (MAIN[r.state] || {}) : { help: "ロボットPCの電源を入れてください（自動で起動します）。" };
@@ -447,7 +445,7 @@ document.querySelectorAll("[data-m]").forEach((b) => b.addEventListener("click",
   manual(b.dataset.m, args);
 }));
 document.addEventListener("keydown", (e) => {
-  if ($("tab-compose").hidden || !$("alignBox").open || ["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+  if ($("alignModal").hidden || ["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
   const dir = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
   if (!dir) return;
   e.preventDefault();
@@ -478,6 +476,19 @@ document.addEventListener("click", async (ev) => {
     b.disabled = false;
     if (ACT_LABEL[act]) { b.classList.remove("armed"); b.textContent = ACT_LABEL[act]; }
   }
+});
+
+// ───────── 位置合わせの窓 ─────────
+function openAlign() {
+  $("alignModal").hidden = false;
+  if (manualAllowed()) manual("position");          // 開いたらいまの位置を読む
+}
+function closeAlign() { $("alignModal").hidden = true; }
+$("alignOpen").addEventListener("click", openAlign);
+$("alignClose").addEventListener("click", closeAlign);
+$("alignModal").addEventListener("click", (e) => { if (e.target === $("alignModal")) closeAlign(); });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { closeAlign(); $("modal").hidden = true; }
 });
 
 // ───────── はじめ ─────────

@@ -37,6 +37,11 @@
     </div>
     <div class="compose">
       <div class="left-col">
+        <button class="card align-open" id="alignOpen" type="button">
+          <span class="align-open-title">位置合わせ</span>
+          <span class="align-open-note">紙の左下に合わせる・ペンの上げ下げ・枠の数字</span>
+          <span class="align-open-arrow">開く ›</span>
+        </button>
       <div class="card form-card">
         <label>本文 <span class="counter" id="bodyCount">0字</span>
           <textarea id="body" rows="10" placeholder="ここに書いたとおりに、便箋へ縦書きで書きます。"></textarea>
@@ -72,87 +77,6 @@
         <button class="btn primary wide big" id="submitBtn">依頼する</button>
         <div class="msg" id="composeMsg"></div>
       </div>
-
-      <details class="card fold" id="alignBox">
-        <summary>位置合わせ<span class="fold-note">書き始める前に、紙の左下に合わせる</span></summary>
-        <div id="manualCard">
-          <div class="pos-row">
-            <div class="pos"><span>X</span><b id="posX">—</b><span>Y</span><b id="posY">—</b><span>Z</span><b id="posZ" class="z">—</b><small>mm</small></div>
-            <button class="btn small" data-m="position">位置を読む</button>
-          </div>
-          <div class="jog">
-            <label class="step-input">1回で動かす量
-              <input id="stepInput" type="number" step="any" min="0.1" max="100" inputmode="decimal" value="1"><span>mm</span>
-            </label>
-            <div class="steps-sel" id="stepSel">
-              <button data-step="0.5">0.5</button><button data-step="1" aria-pressed="true">1</button><button data-step="5">5</button><button data-step="10">10</button><button data-step="50">50</button><span>mm</span>
-            </div>
-            <div class="pad">
-              <button class="padbtn up" data-jog="0,1" aria-label="上へ">▲</button>
-              <button class="padbtn left" data-jog="-1,0" aria-label="左へ">◀</button>
-              <button class="padbtn right" data-jog="1,0" aria-label="右へ">▶</button>
-              <button class="padbtn down" data-jog="0,-1" aria-label="下へ">▼</button>
-            </div>
-            <div class="pen-toggle">
-              <span class="pen-now">ペン：<b id="penNow">—</b></span>
-              <button class="btn small" data-m="pen" data-to="down">ペンを下げる</button>
-              <button class="btn small" data-m="pen" data-to="up">ペンを上げる</button>
-            </div>
-            <details class="more pen-height">
-              <summary>ペンの高さを合わせる（上がらない・下がりすぎるとき）</summary>
-              <div class="more-body">
-                <p class="hint">ペン先がちょうど紙に触れるところまで動かして、「ここを紙に着く高さにする」を押します。
-                  ↑ で上げる、↓ で下げる。上げるときは、そこから 9mm 上まで上げます。</p>
-                <div class="pen-nudge">
-                  <button class="btn small" data-pz="-1" title="1mm 上げる">↑ 1mm</button>
-                  <button class="btn small" data-pz="-0.2" title="0.2mm 上げる">↑ 0.2mm</button>
-                  <button class="btn small" data-pz="0.2" title="0.2mm 下げる">↓ 0.2mm</button>
-                  <button class="btn small" data-pz="1" title="1mm 下げる">↓ 1mm</button>
-                </div>
-                <button class="btn wide" data-m="set_pen_down">ここを紙に着く高さにする</button>
-              </div>
-            </details>
-            <form class="goto-row" id="gotoForm">
-              <span class="goto-label">座標を入れて動かす</span>
-              <label>X<input id="gotoX" type="number" step="any" inputmode="decimal" placeholder="0"></label>
-              <label>Y<input id="gotoY" type="number" step="any" inputmode="decimal" placeholder="0"></label>
-              <button class="btn small" type="submit" id="gotoBtn">動かす</button>
-            </form>
-          </div>
-          <button class="btn primary wide big" data-m="set_origin">ここを紙の左下にする</button>
-          <button class="btn wide" data-m="frame" style="margin-top:8px">枠をなぞって確かめる</button>
-          <div class="msg" id="manualMsg"></div>
-
-          <form class="frame-form" id="frameForm">
-            <div class="frame-title">枠の数字（mm）<span class="hint">ロボットは動きません。保存すると仕上がりにもすぐ反映されます</span></div>
-            <div class="frame-grid">
-              <label>左下 X<input id="fX0" data-k="frame_x0" type="number" step="any" inputmode="decimal"></label>
-              <label>左下 Y<input id="fY0" data-k="frame_y0" type="number" step="any" inputmode="decimal"></label>
-              <label>幅<input id="fW" data-k="frame_w" type="number" step="any" inputmode="decimal"></label>
-              <label>高さ<input id="fH" data-k="frame_h" type="number" step="any" inputmode="decimal"></label>
-              <label>文字のずれ 左右<input id="fDX" data-k="text_dx" type="number" step="any" inputmode="decimal" placeholder="0"></label>
-              <label>文字のずれ 上下<input id="fDY" data-k="text_dy" type="number" step="any" inputmode="decimal" placeholder="0"></label>
-            </div>
-            <div class="frame-actions">
-              <button class="btn small" type="button" id="frameReset">元に戻す</button>
-              <button class="btn small primary" type="submit" id="frameSave">この数字で保存</button>
-            </div>
-          </form>
-
-          <details class="more" style="margin-top:14px">
-            <summary>もっと細かく（はじめて・便箋を変えたとき）</summary>
-            <div class="more-body">
-              <button class="btn wide" data-m="set_top_right">ここを枠の右上にする</button>
-              <p class="hint">はじめてと、便箋の種類を変えたときだけ。矢印で枠の右上の角へ動かしてから押します。</p>
-              <div class="pen-row">
-                <button class="btn small" data-m="goto" data-to="bottom_left">左下へ</button>
-                <button class="btn small" data-m="goto" data-to="top_right">右上へ</button>
-              </div>
-              <p class="hint" id="manualHint">PC ではキーボードの矢印キーでも動かせます。</p>
-            </div>
-          </details>
-        </div>
-      </details>
 
       </div>
       <div class="card preview">
@@ -204,6 +128,89 @@
   </section>
 
 </main>
+
+<div class="modal" id="alignModal" hidden>
+  <div class="card align-card" role="dialog" aria-modal="true" aria-labelledby="alignTitle">
+    <div class="modal-head"><b id="alignTitle">位置合わせ</b><button class="btn small" id="alignClose" type="button">閉じる</button></div>
+    <div id="manualCard">
+      <div class="pos-row">
+        <div class="pos"><span>X</span><b id="posX">—</b><span>Y</span><b id="posY">—</b><span>Z</span><b id="posZ" class="z">—</b><small>mm</small></div>
+        <button class="btn small" data-m="position">位置を読む</button>
+      </div>
+      <div class="jog">
+        <label class="step-input">1回で動かす量
+          <input id="stepInput" type="number" step="any" min="0.1" max="100" inputmode="decimal" value="1"><span>mm</span>
+        </label>
+        <div class="steps-sel" id="stepSel">
+          <button data-step="0.5">0.5</button><button data-step="1" aria-pressed="true">1</button><button data-step="5">5</button><button data-step="10">10</button><button data-step="50">50</button><span>mm</span>
+        </div>
+        <div class="pad">
+          <button class="padbtn up" data-jog="0,1" aria-label="上へ">▲</button>
+          <button class="padbtn left" data-jog="-1,0" aria-label="左へ">◀</button>
+          <button class="padbtn right" data-jog="1,0" aria-label="右へ">▶</button>
+          <button class="padbtn down" data-jog="0,-1" aria-label="下へ">▼</button>
+        </div>
+        <div class="pen-toggle">
+          <span class="pen-now">ペン：<b id="penNow">—</b></span>
+          <button class="btn small" data-m="pen" data-to="down">ペンを下げる</button>
+          <button class="btn small" data-m="pen" data-to="up">ペンを上げる</button>
+        </div>
+        <details class="more pen-height">
+          <summary>ペンの高さを合わせる（上がらない・下がりすぎるとき）</summary>
+          <div class="more-body">
+            <p class="hint">ペン先がちょうど紙に触れるところまで動かして、「ここを紙に着く高さにする」を押します。
+              ↑ で上げる、↓ で下げる。上げるときは、そこから 9mm 上まで上げます。</p>
+            <div class="pen-nudge">
+              <button class="btn small" data-pz="-1" title="1mm 上げる">↑ 1mm</button>
+              <button class="btn small" data-pz="-0.2" title="0.2mm 上げる">↑ 0.2mm</button>
+              <button class="btn small" data-pz="0.2" title="0.2mm 下げる">↓ 0.2mm</button>
+              <button class="btn small" data-pz="1" title="1mm 下げる">↓ 1mm</button>
+            </div>
+            <button class="btn wide" data-m="set_pen_down">ここを紙に着く高さにする</button>
+          </div>
+        </details>
+        <form class="goto-row" id="gotoForm">
+          <span class="goto-label">座標を入れて動かす</span>
+          <label>X<input id="gotoX" type="number" step="any" inputmode="decimal" placeholder="0"></label>
+          <label>Y<input id="gotoY" type="number" step="any" inputmode="decimal" placeholder="0"></label>
+          <button class="btn small" type="submit" id="gotoBtn">動かす</button>
+        </form>
+      </div>
+      <button class="btn primary wide big" data-m="set_origin">ここを紙の左下にする</button>
+      <button class="btn wide" data-m="frame" style="margin-top:8px">枠をなぞって確かめる</button>
+      <div class="msg" id="manualMsg"></div>
+
+      <form class="frame-form" id="frameForm">
+        <div class="frame-title">枠の数字（mm）<span class="hint">ロボットは動きません。保存すると仕上がりにもすぐ反映されます</span></div>
+        <div class="frame-grid">
+          <label>左下 X<input id="fX0" data-k="frame_x0" type="number" step="any" inputmode="decimal"></label>
+          <label>左下 Y<input id="fY0" data-k="frame_y0" type="number" step="any" inputmode="decimal"></label>
+          <label>幅<input id="fW" data-k="frame_w" type="number" step="any" inputmode="decimal"></label>
+          <label>高さ<input id="fH" data-k="frame_h" type="number" step="any" inputmode="decimal"></label>
+          <label>文字のずれ 左右<input id="fDX" data-k="text_dx" type="number" step="any" inputmode="decimal" placeholder="0"></label>
+          <label>文字のずれ 上下<input id="fDY" data-k="text_dy" type="number" step="any" inputmode="decimal" placeholder="0"></label>
+        </div>
+        <div class="frame-actions">
+          <button class="btn small" type="button" id="frameReset">元に戻す</button>
+          <button class="btn small primary" type="submit" id="frameSave">この数字で保存</button>
+        </div>
+      </form>
+
+      <details class="more" style="margin-top:14px">
+        <summary>もっと細かく（はじめて・便箋を変えたとき）</summary>
+        <div class="more-body">
+          <button class="btn wide" data-m="set_top_right">ここを枠の右上にする</button>
+          <p class="hint">はじめてと、便箋の種類を変えたときだけ。矢印で枠の右上の角へ動かしてから押します。</p>
+          <div class="pen-row">
+            <button class="btn small" data-m="goto" data-to="bottom_left">左下へ</button>
+            <button class="btn small" data-m="goto" data-to="top_right">右上へ</button>
+          </div>
+          <p class="hint" id="manualHint">PC ではキーボードの矢印キーでも動かせます。</p>
+        </div>
+      </details>
+    </div>
+  </div>
+</div>
 
 <div class="modal" id="modal" hidden>
   <div class="card">
