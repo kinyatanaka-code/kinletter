@@ -337,9 +337,10 @@ function renderCalib(c, at) {
 // ───────── 位置合わせ（手動操作）─────────
 let robotNow = { online: false, state: "" };
 let manualBusy = false;
-let step = 5;
+let step = 1;
 const MANUAL_MSG = {
   position: "位置を読んでいます…", jog: "動かしています…", pen: "ペンを上げ下げしています…",
+  pen_jog: "ペンを動かしています…", set_pen_down: "紙に着く高さを保存しています…",
   set_origin: "原点を合わせています…", set_top_right: "枠を登録しています…", set_frame: "枠の数字を保存しています…",
   goto: "動かしています…", frame: "枠をなぞっています（20秒ほど）…",
 };
@@ -363,14 +364,17 @@ function showPen(kind, args) {
     const down = args.to === "down";
     el.textContent = down ? "下（紙に着いています）" : "上";
     el.className = down ? "down" : "";
-  } else if (["jog", "goto", "frame"].includes(kind)) {
+  } else if (["jog", "goto", "frame", "set_pen_down"].includes(kind)) {
     el.textContent = "上"; el.className = "";
+  } else if (kind === "pen_jog") {
+    el.textContent = "高さを合わせ中"; el.className = "";
   }
 }
 
 function showPos(r) {
   if (r && typeof r.x === "number") {
     $("posX").textContent = r.x.toFixed(1); $("posY").textContent = r.y.toFixed(1);
+    if (typeof r.z === "number") $("posZ").textContent = r.z.toFixed(1);
     // 打ち込み欄が空なら、いまの位置を入れておく（そこから数字を少し変えて動かせる）
     if ($("gotoX").value === "" && $("gotoY").value === "") { $("gotoX").value = r.x.toFixed(1); $("gotoY").value = r.y.toFixed(1); }
   }
@@ -415,10 +419,20 @@ async function manual(kind, args = {}) {
   }
 }
 
+// 1回で動かす量：入力欄に打つか、0.5〜50mm のボタンで選ぶ（ボタンを押すと入力欄にも入る）
+function markStep() {
+  document.querySelectorAll("#stepSel [data-step]").forEach((x) => x.setAttribute("aria-pressed", Number(x.dataset.step) === step));
+}
 document.querySelectorAll("#stepSel [data-step]").forEach((b) => b.addEventListener("click", () => {
   step = Number(b.dataset.step);
-  document.querySelectorAll("#stepSel [data-step]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  $("stepInput").value = b.dataset.step;
+  markStep();
 }));
+$("stepInput").addEventListener("input", () => {
+  const v = Number($("stepInput").value);
+  if (v > 0 && v <= 100) { step = v; markStep(); }
+});
+document.querySelectorAll("[data-pz]").forEach((b) => b.addEventListener("click", () => manual("pen_jog", { dz: Number(b.dataset.pz) })));
 document.querySelectorAll("[data-jog]").forEach((b) => b.addEventListener("click", () => {
   const [sx, sy] = b.dataset.jog.split(",").map(Number);
   manual("jog", { dx: sx * step, dy: sy * step });

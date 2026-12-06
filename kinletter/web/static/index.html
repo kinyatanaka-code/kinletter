@@ -75,12 +75,15 @@
         <summary>位置合わせ<span class="fold-note">書き始める前に、紙の左下に合わせる</span></summary>
         <div id="manualCard">
           <div class="pos-row">
-            <div class="pos"><span>X</span><b id="posX">—</b><span>Y</span><b id="posY">—</b><small>mm</small></div>
+            <div class="pos"><span>X</span><b id="posX">—</b><span>Y</span><b id="posY">—</b><span>Z</span><b id="posZ" class="z">—</b><small>mm</small></div>
             <button class="btn small" data-m="position">位置を読む</button>
           </div>
           <div class="jog">
+            <label class="step-input">1回で動かす量
+              <input id="stepInput" type="number" step="any" min="0.1" max="100" inputmode="decimal" value="1"><span>mm</span>
+            </label>
             <div class="steps-sel" id="stepSel">
-              <button data-step="0.5">細かく</button><button data-step="5" aria-pressed="true">ふつう</button><button data-step="50">大きく</button>
+              <button data-step="0.5">0.5</button><button data-step="1" aria-pressed="true">1</button><button data-step="5">5</button><button data-step="10">10</button><button data-step="50">50</button><span>mm</span>
             </div>
             <div class="pad">
               <button class="padbtn up" data-jog="0,1" aria-label="上へ">▲</button>
@@ -93,6 +96,20 @@
               <button class="btn small" data-m="pen" data-to="down">ペンを下げる</button>
               <button class="btn small" data-m="pen" data-to="up">ペンを上げる</button>
             </div>
+            <details class="more pen-height">
+              <summary>ペンの高さを合わせる（上がらない・下がりすぎるとき）</summary>
+              <div class="more-body">
+                <p class="hint">ペン先がちょうど紙に触れるところまで動かして、「ここを紙に着く高さにする」を押します。
+                  ↑ で上げる、↓ で下げる。上げるときは、そこから 9mm 上まで上げます。</p>
+                <div class="pen-nudge">
+                  <button class="btn small" data-pz="-1" title="1mm 上げる">↑ 1mm</button>
+                  <button class="btn small" data-pz="-0.2" title="0.2mm 上げる">↑ 0.2mm</button>
+                  <button class="btn small" data-pz="0.2" title="0.2mm 下げる">↓ 0.2mm</button>
+                  <button class="btn small" data-pz="1" title="1mm 下げる">↓ 1mm</button>
+                </div>
+                <button class="btn wide" data-m="set_pen_down">ここを紙に着く高さにする</button>
+              </div>
+            </details>
             <form class="goto-row" id="gotoForm">
               <span class="goto-label">座標を入れて動かす</span>
               <label>X<input id="gotoX" type="number" step="any" inputmode="decimal" placeholder="0"></label>

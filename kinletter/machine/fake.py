@@ -16,6 +16,7 @@ class FakeMachine:
         self.fail_times = fail_times
         self.mpos = list(mpos)          # 機械座標
         self.offset = [0.0, 0.0]        # G54 オフセット
+        self.z = 0.0                    # ペンの高さ（作業座標）
 
     def _fail(self):
         from . import MachineError
@@ -27,14 +28,21 @@ class FakeMachine:
         self._fail()
         self.programs.append(list(program))
         for line in program:                       # 絶対座標の移動で位置を追う
-            if line.startswith(("G0", "G1")):
+            if line.startswith(("G0", "G1", "G90 G1")):
                 for axis, v in _XY.findall(line):
                     i = 0 if axis == "X" else 1
                     self.mpos[i] = float(v) + self.offset[i]
+                mz = re.search(r"\bZ(-?\d+(?:\.\d+)?)", line)
+                if mz:
+                    self.z = float(mz.group(1))
 
     def position(self) -> tuple[float, float]:
         self._fail()
         return self.mpos[0] - self.offset[0], self.mpos[1] - self.offset[1]
+
+    def position3(self) -> tuple[float, float, float]:
+        x, y = self.position()
+        return x, y, self.z
 
     def jog(self, dx: float, dy: float, s) -> tuple[float, float]:
         from .grbl import _check_xy

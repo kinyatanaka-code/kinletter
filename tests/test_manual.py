@@ -175,3 +175,29 @@ def test_pen_up_goes_all_the_way_up(tmp_path, s, no_sleep):
     sim = GrblSim(mpos=(10.0, 10.0))
     _grbl(sim).jog(1, 0, s)
     assert f"G90 G1 Z{s.travel_z:.2f} F{s.pen_feed}" in sim.lines
+
+
+def test_pen_height_calibration(tmp_path, s):
+    """ペンを少しずつ下げて紙に着いたところで「紙に着く高さ」を保存。上げ位置は保存した高さから決まる。"""
+    s = replace(s, pen_down_z=9.0, pen_up_z=5.8)
+    m = FakeMachine()
+    q, w = _worker(tmp_path, s, m)
+    for dz in (1, 1, 0.2):
+        c = _run(q, w, "pen_jog", dz=dz)
+    assert c["status"] == "done" and c["result"]["z"] == 2.2
+    c = _run(q, w, "set_pen_down")
+    assert c["status"] == "done", c["result"]
+    saved = json.loads((tmp_path / "calibration.json").read_text())
+    assert (saved["pen_down_z"], saved["pen_up_z"]) == (2.2, -1.0)     # 書字中の浮き 3.2mm はそのまま
+    assert w.s.travel_z == round(2.2 - s.travel_lift, 2)
+    assert m.z == w.s.travel_z                                         # 保存したらペンを上げる
+    c = _run(q, w, "pen", to="up")
+    assert c["result"]["z"] == w.s.travel_z
+
+
+def test_pen_z_out_of_range_is_refused(tmp_path, s):
+    m = FakeMachine()
+    q, w = _worker(tmp_path, s, m)
+    m.z = 14.5
+    c = _run(q, w, "pen_jog", dz=1)
+    assert c["status"] == "error" and "可動域の外" in c["result"]["message"]

@@ -76,14 +76,17 @@ class Control:
             time.sleep(0.3)
 
 
-_XY = re.compile(r"([XY])(-?\d+(?:\.\d+)?)")
+_XYZ = re.compile(r"([XYZ])(-?\d+(?:\.\d+)?)")
 
 
 def check_program(program: list[str], s: Settings):
     for line in program:
-        for axis, v in _XY.findall(line):
+        if line.startswith("G10"):                 # 原点の設定（機械座標を入れるので範囲外でもよい）
+            continue
+        for axis, v in _XYZ.findall(line):
             v = float(v)
-            lo, hi = (s.safe_x_min, s.safe_x_max) if axis == "X" else (s.safe_y_min, s.safe_y_max)
+            lo, hi = {"X": (s.safe_x_min, s.safe_x_max), "Y": (s.safe_y_min, s.safe_y_max),
+                      "Z": (s.safe_z_min, s.safe_z_max)}[axis]
             if not lo <= v <= hi:
                 raise UnsafeProgram(f"可動域の外です: {line}（{axis} は {lo}〜{hi}）")
 

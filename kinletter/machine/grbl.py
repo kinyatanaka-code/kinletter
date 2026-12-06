@@ -154,8 +154,8 @@ class GrblMachine:
                 return line
         return ""
 
-    def _status(self, ser, wco: list[float]) -> tuple[str, float, float] | None:
-        """(状態, 作業座標X, Y)。MPos 表示なら WCO を引く（WCO は時々しか来ないので覚えておく）。"""
+    def _status(self, ser, wco: list[float]) -> tuple[str, float, float, float] | None:
+        """(状態, 作業座標X, Y, Z)。MPos 表示なら WCO を引く（WCO は時々しか来ないので覚えておく）。"""
         line = self._status_line(ser)
         if not line:
             return None
@@ -169,12 +169,12 @@ class GrblMachine:
             elif f.startswith("WPos:"):
                 wpos = [float(v) for v in f[5:].split(",")]
         if wpos:
-            return body[0], wpos[0], wpos[1]
+            return body[0], wpos[0], wpos[1], (wpos[2] if len(wpos) > 2 else 0.0)
         if mpos:
-            return body[0], mpos[0] - wco[0], mpos[1] - wco[1]
+            return body[0], mpos[0] - wco[0], mpos[1] - wco[1], (mpos[2] - wco[2] if len(mpos) > 2 else 0.0)
         return None
 
-    def _wait_idle(self, ser, wco: list[float], timeout: float = 30.0) -> tuple[float, float]:
+    def _wait_idle3(self, ser, wco: list[float], timeout: float = 30.0) -> tuple[float, float, float]:
         deadline = time.time() + timeout
         last = None
         while time.time() < deadline:
@@ -182,13 +182,17 @@ class GrblMachine:
             if st:
                 last = st
                 if st[0].startswith(("Idle", "Check")):
-                    return st[1], st[2]
+                    return st[1], st[2], st[3]
                 if st[0].startswith("Alarm"):
                     raise GrblError("GRBL がアラーム状態です。電源とUSBを確認してください")
             time.sleep(0.1)
         if last:
-            return last[1], last[2]
+            return last[1], last[2], last[3]
         raise MachineError("いまの位置を読めません（GRBL が状態を返しません）")
+
+    def _wait_idle(self, ser, wco: list[float], timeout: float = 30.0) -> tuple[float, float]:
+        x, y, _ = self._wait_idle3(ser, wco, timeout)
+        return x, y
 
     def _warm_wco(self, ser, wco: list[float]):
         """MPos 表示のとき、WCO 付きの応答が来るまで数回問い合わせる（来なければオフセット0）。"""
@@ -221,6 +225,10 @@ class GrblMachine:
 
     def position(self) -> tuple[float, float]:
         return self._with_session(lambda ser, wco: self._wait_idle(ser, wco))
+
+    def position3(self) -> tuple[float, float, float]:
+        """X・Y・Z（ペンの高さ）。"""
+        return self._with_session(lambda ser, wco: self._wait_idle3(ser, wco))
 
     def jog(self, dx: float, dy: float, s) -> tuple[float, float]:
         """ペンを退避高さ（いちばん上）まで上げてから相対的に動かす。行き先が安全範囲の外なら動かさない。

@@ -114,6 +114,9 @@ class Worker:
             raise RuntimeError("この機械は手動操作に対応していません")
 
         def here(msg: str) -> dict:
+            if hasattr(m, "position3"):
+                x, y, z = m.position3()
+                return {"message": msg, "x": round(x, 2), "y": round(y, 2), "z": round(z, 2)}
             x, y = m.position()
             return {"message": msg, "x": round(x, 2), "y": round(y, 2)}
 
@@ -167,6 +170,19 @@ class Worker:
             return here("枠をなぞりました")
         if kind == "set_frame":
             return self._set_frame(args)
+        if kind == "pen_jog":
+            # ペンを少しずつ上下させる（ポニーの「ペン接地」）。Z が大きいほど紙に着く
+            dz = max(-5.0, min(5.0, float(args.get("dz", 0))))
+            _, _, z = m.position3()
+            run_safely(m, ["G90", f"G1 Z{z + dz:.2f} F{s.pen_feed}", f"G4 P{s.dwell_down:.3f}"], s, log=self.log)
+            return here("ペンを下げました" if dz > 0 else "ペンを上げました")
+        if kind == "set_pen_down":
+            # いまの高さ＝ペン先がちょうど紙に着く高さ。書字中の上げ位置は、いままでと同じだけ上にする
+            _, _, z = m.position3()
+            gap = round(s.pen_down_z - s.pen_up_z, 2) or 3.2
+            self._save_calibration(pen_down_z=round(z, 2), pen_up_z=round(z - gap, 2))
+            run_safely(m, ["G90", f"G1 Z{self.s.travel_z:.2f} F{s.pen_feed}", f"G4 P{s.dwell_up:.3f}"], s, log=self.log)
+            return here(f"紙に着く高さを Z{z:.2f} にしました（上げるときは Z{self.s.travel_z:.2f}）。ペンを上げました")
         raise RuntimeError(f"知らない操作: {kind}")
 
     FRAME_KEYS = {"frame_x0": "枠の左下X", "frame_y0": "枠の左下Y", "frame_w": "幅", "frame_h": "高さ",

@@ -45,6 +45,8 @@ class Settings:
     safe_x_max: float = 215.0
     safe_y_min: float = -20.0
     safe_y_max: float = 300.0
+    safe_z_min: float = -15.0       # ペンの高さ（Z）の範囲。この機体は Z が大きいほど紙に着く
+    safe_z_max: float = 15.0
     park_x: float = 20.0            # 書き終わりに戻る位置
     park_y: float = 20.0
 
