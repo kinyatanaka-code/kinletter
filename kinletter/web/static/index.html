@@ -200,7 +200,17 @@
             <label>文字のずれ 上下（mm）<input id="fDY" type="number" step="any" inputmode="decimal" placeholder="0"></label>
           </div>
           <button class="btn small" type="button" id="offsetSave">文字のずれを保存</button>
+          <div class="tune">
+            <span class="goto-label">書くときの調整</span>
+            <div class="frame-grid">
+              <label>移動の速さ（0＝最速）<input id="cTF" type="number" step="any" min="0" inputmode="decimal" placeholder="0"></label>
+              <label>傾きの直し<input id="cSK" type="number" step="any" inputmode="decimal" placeholder="0.18"></label>
+            </div>
+            <p class="hint">列の書き出しが左の列ほど下がるときは、まず移動の速さを 3000 に。それでも下がるなら、傾きの直しを少し大きく。</p>
+            <button class="btn small" type="button" id="tuneSave">書くときの調整を保存</button>
+          </div>
           <p class="hint" id="manualHint">PC ではキーボードの矢印キーでも動かせます。</p>
+          <p class="hint raw" id="rawStatus"></p>
         </div>
       </details>
     </div>

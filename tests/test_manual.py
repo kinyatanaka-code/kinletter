@@ -16,19 +16,24 @@ from kinletter.worker import Worker
 class GrblSim:
     """GRBL のふり：機械座標・G54 オフセット・$10（WPos/MPos 表示）・$J ジョグ・G10 L2 を扱う。"""
 
-    def __init__(self, mpos=(525.0, 40.0)):
+    def __init__(self, mpos=(525.0, 40.0), send_wco=True):
         self.mpos = list(mpos)
         self.wco = [0.0, 0.0]
         self.report_mpos = False        # $10=0 → WPos 表示（ポニーの設定）
+        self.send_wco = send_wco        # False＝状態行に WCO を付けない機種
         self.lines = []
 
     def __call__(self, line):
         self.lines.append(line)
         if line == "?":
             if self.report_mpos:
-                return f"<Idle|MPos:{self.mpos[0]:.3f},{self.mpos[1]:.3f},0.000|FS:0,0|WCO:{self.wco[0]:.3f},{self.wco[1]:.3f},0.000>"
+                wco = f"|WCO:{self.wco[0]:.3f},{self.wco[1]:.3f},0.000" if self.send_wco else ""
+                return f"<Idle|MPos:{self.mpos[0]:.3f},{self.mpos[1]:.3f},0.000|FS:0,0{wco}>"
             w = [self.mpos[i] - self.wco[i] for i in range(2)]
             return f"<Idle|WPos:{w[0]:.3f},{w[1]:.3f},0.000|FS:0,0>"
+        if line == "$#":
+            return (f"[G54:{self.wco[0]:.3f},{self.wco[1]:.3f},0.000]\n[G55:0.000,0.000,0.000]\n"
+                    "[G92:0.000,0.000,0.000]\n[TLO:0.000]\nok")
         if line.startswith("$10="):
             self.report_mpos = line.endswith("1")
         elif line.startswith("$J=G91"):
@@ -36,6 +41,9 @@ class GrblSim:
             dy = float(re.search(r"Y(-?[\d.]+)", line).group(1))
             self.mpos[0] += dx
             self.mpos[1] += dy
+        elif re.match(r"(G90 )?G[01] X", line):          # 作業座標で動かす
+            self.mpos = [float(re.search(r"X(-?[\d.]+)", line).group(1)) + self.wco[0],
+                         float(re.search(r"Y(-?[\d.]+)", line).group(1)) + self.wco[1]]
         elif line.startswith("G10 L2 P1"):
             self.wco = [float(re.search(r"X(-?[\d.]+)", line).group(1)),
                         float(re.search(r"Y(-?[\d.]+)", line).group(1))]
@@ -69,6 +77,18 @@ def test_grbl_position_in_mpos_mode(no_sleep):
     sim = GrblSim(mpos=(30.0, 50.0))
     sim.report_mpos, sim.wco = True, [10.0, 20.0]
     assert _grbl(sim).position() == (20.0, 30.0)
+
+
+def test_grbl_position_without_wco(s, no_sleep):
+    """状態行が MPos で WCO を付けない機種でも、$# のずれを引いて作業座標で返す。
+    （右上 Y180.7 へ動かしたのに Y141.3 と出た不具合：原点のずれ 39.4mm を引いていなかった）"""
+    sim = GrblSim(mpos=(0.0, -39.4), send_wco=False)
+    g = _grbl(sim)
+    sim.report_mpos = True
+    assert g.zero_xy() == (0.0, 0.0)
+    sim.report_mpos = True                       # この機種は $10=0 でも MPos で返すとする
+    g.run(["G90", "G0 X131.00 Y180.70"])
+    assert g.position() == pytest.approx((131.0, 180.7))
 
 
 def _worker(tmp_path, s, m):
@@ -201,3 +221,16 @@ def test_pen_z_out_of_range_is_refused(tmp_path, s):
     m.z = 14.5
     c = _run(q, w, "pen_jog", dz=1)
     assert c["status"] == "error" and "可動域の外" in c["result"]["message"]
+
+
+def test_set_travel_speed_and_tilt(tmp_path, s):
+    """手紙の列の頭が1列ごとに下がる → 画面から移動の速さと傾きの直しを変えられる。"""
+    m = FakeMachine()
+    q, w = _worker(tmp_path, s, m)
+    r = w._command("set_frame", {"travel_feed": "3000", "skew_comp": "0.25"})
+    assert "移動の速さ 3000" in r["message"]
+    assert w.s.travel_feed == 3000 and isinstance(w.s.travel_feed, int) and w.s.skew_comp == 0.25
+    with pytest.raises(RuntimeError, match="移動の速さ"):
+        w._command("set_frame", {"travel_feed": "50"})
+    with pytest.raises(RuntimeError, match="傾き"):
+        w._command("set_frame", {"skew_comp": "2"})

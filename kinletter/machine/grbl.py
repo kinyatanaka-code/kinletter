@@ -48,6 +48,7 @@ class GrblMachine:
         self.rx_buffer = rx_buffer
         self.timeout = timeout
         self._factory = serial_factory     # テストで偽のシリアルを差し込む用
+        self.last_status = ""              # いちばん最近の状態行（画面で原因を調べる用）
 
     # ── 接続 ──
     def _open(self):
@@ -159,6 +160,7 @@ class GrblMachine:
         line = self._status_line(ser)
         if not line:
             return None
+        self.last_status = line
         body = line.strip("<>").split("|")
         mpos = wpos = None
         for f in body[1:]:
@@ -194,8 +196,34 @@ class GrblMachine:
         x, y, _ = self._wait_idle3(ser, wco, timeout)
         return x, y
 
+    @staticmethod
+    def _offsets(ser) -> list[float] | None:
+        """`$#` で作業座標のずれ（G54 ＋ G92）を GRBL から直接もらう。読めなければ None。
+        状態行の WCO は時々しか来ない（来ない機種もある）ので、こちらを先に使う。"""
+        try:
+            ser.reset_input_buffer()
+            ser.write(b"$#\n")
+            got: dict[str, list[float]] = {}
+            for _ in range(20):
+                line = ser.readline().decode(errors="ignore").strip()
+                if line == "ok" or line.startswith("error") or (line == "" and got):
+                    break
+                m = re.match(r"\[(G54|G92):(-?[\d.]+),(-?[\d.]+)(?:,(-?[\d.]+))?", line)
+                if m:
+                    got[m.group(1)] = [float(m.group(2)), float(m.group(3)), float(m.group(4) or 0)]
+            if "G54" not in got:
+                return None
+            g92 = got.get("G92", [0.0, 0.0, 0.0])
+            return [got["G54"][i] + g92[i] for i in range(3)]
+        except Exception:
+            return None
+
     def _warm_wco(self, ser, wco: list[float]):
-        """MPos 表示のとき、WCO 付きの応答が来るまで数回問い合わせる（来なければオフセット0）。"""
+        """MPos 表示のときに引くずれを用意する。まず `$#`、だめなら WCO 付きの状態行を待つ（来なければ0）。"""
+        off = self._offsets(ser)
+        if off is not None:
+            wco[:] = off
+            return
         for _ in range(25):
             line = self._status_line(ser)
             if "WPos:" in line:

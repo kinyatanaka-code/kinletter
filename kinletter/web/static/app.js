@@ -60,7 +60,10 @@ function renderPreview(pv, paper, problemsEl, statsEl) {
   problemsEl.hidden = probs.length === 0;
   problemsEl.innerHTML = probs.map((p) => `<li>${esc(p)}</li>`).join("");
   if (statsEl) {
-    statsEl.textContent = pv.h ? `文字 ${pv.h}mm ・ ${pv.columns}列 ・ 線 ${pv.strokes}本` : "";
+    const small = pv.h && pv.h_min && pv.h <= pv.h_min + 0.05;
+    statsEl.textContent = pv.h ? `文字 ${pv.h}mm ・ ${pv.columns}列 ・ 線 ${pv.strokes}本`
+      + (small ? `（文章が長いので、いちばん小さい大きさです。短くすると大きくなります）` : "") : "";
+    statsEl.classList.toggle("warn", !!small);
   }
 }
 
@@ -306,7 +309,8 @@ function fillFrameForm(c, force = false) {
   if (!c) return;
   lastCalib = c;
   $("trLabel").textContent = `X${r1(c.frame_x0 + c.frame_w)}・Y${r1(c.frame_y0 + c.frame_h)} へ`;
-  const vals = { trX: r1(c.frame_x0 + c.frame_w), trY: r1(c.frame_y0 + c.frame_h), fDX: c.text_dx, fDY: c.text_dy };
+  const vals = { trX: r1(c.frame_x0 + c.frame_w), trY: r1(c.frame_y0 + c.frame_h), fDX: c.text_dx, fDY: c.text_dy,
+                 cTF: c.travel_feed, cSK: c.skew_comp };
   Object.entries(vals).forEach(([id, v]) => {
     const inp = $(id);
     if (!force && inp.classList.contains("dirty")) return;
@@ -314,7 +318,7 @@ function fillFrameForm(c, force = false) {
     inp.classList.remove("dirty");
   });
 }
-["trX", "trY", "fDX", "fDY"].forEach((id) => $(id).addEventListener("input", () => $(id).classList.add("dirty")));
+["trX", "trY", "fDX", "fDY", "cTF", "cSK"].forEach((id) => $(id).addEventListener("input", () => $(id).classList.add("dirty")));
 
 $("topRightForm").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -328,6 +332,14 @@ $("topRightForm").addEventListener("submit", async (e) => {
   if ($("manualMsg").classList.contains("ok")) {
     ["trX", "trY"].forEach((id) => $(id).classList.remove("dirty"));
     $("manualMsg").textContent = `右上を X${x} Y${y} にしました（左下は 0, 0）`;
+    schedulePreview();
+  }
+});
+
+$("tuneSave").addEventListener("click", async () => {
+  await manual("set_frame", { travel_feed: $("cTF").value || 0, skew_comp: $("cSK").value || 0 });
+  if ($("manualMsg").classList.contains("ok")) {
+    ["cTF", "cSK"].forEach((id) => $(id).classList.remove("dirty"));
     schedulePreview();
   }
 });
@@ -390,6 +402,7 @@ function showPos(r) {
   if (r && typeof r.x === "number") {
     $("posX").textContent = r.x.toFixed(1); $("posY").textContent = r.y.toFixed(1);
     if (typeof r.z === "number") $("posZ").textContent = r.z.toFixed(1);
+    if (r.raw) $("rawStatus").textContent = "ロボットの返事：" + r.raw;
     // 打ち込み欄が空なら、いまの位置を入れておく（そこから数字を少し変えて動かせる）
     if ($("gotoX").value === "" && $("gotoY").value === "") { $("gotoX").value = r.x.toFixed(1); $("gotoY").value = r.y.toFixed(1); }
   }

@@ -116,7 +116,8 @@ class Worker:
         def here(msg: str) -> dict:
             if hasattr(m, "position3"):
                 x, y, z = m.position3()
-                return {"message": msg, "x": round(x, 2), "y": round(y, 2), "z": round(z, 2)}
+                return {"message": msg, "x": round(x, 2), "y": round(y, 2), "z": round(z, 2),
+                        "raw": getattr(m, "last_status", "")}
             x, y = m.position()
             return {"message": msg, "x": round(x, 2), "y": round(y, 2)}
 
@@ -186,7 +187,8 @@ class Worker:
         raise RuntimeError(f"知らない操作: {kind}")
 
     FRAME_KEYS = {"frame_x0": "枠の左下X", "frame_y0": "枠の左下Y", "frame_w": "幅", "frame_h": "高さ",
-                  "text_dx": "文字のずれ（左右）", "text_dy": "文字のずれ（上下）"}
+                  "text_dx": "文字のずれ（左右）", "text_dy": "文字のずれ（上下）",
+                  "travel_feed": "移動の速さ", "skew_comp": "傾きの直し"}
 
     def _set_frame(self, args: dict) -> dict:
         """画面で打ち込んだ枠の数字を保存する（ロボットは動かさない）。おかしな値は保存しない。"""
@@ -195,7 +197,8 @@ class Worker:
         for k, label in self.FRAME_KEYS.items():
             if k in args and str(args[k]).strip() != "":
                 try:
-                    changes[k] = round(float(args[k]), 2)
+                    v = float(args[k])
+                    changes[k] = int(round(v)) if k == "travel_feed" else round(v, 3 if k == "skew_comp" else 2)
                 except (TypeError, ValueError):
                     raise RuntimeError(f"{label} は数字で入れてください")
         if not changes:
@@ -205,13 +208,17 @@ class Worker:
             raise RuntimeError(f"右上の X は30〜220mm、Y は30〜300mmで入れてください（いま X{new.frame_w:g}・Y{new.frame_h:g}）")
         if abs(new.text_dx) > 20 or abs(new.text_dy) > 20:
             raise RuntimeError("文字のずれは ±20mm までにしてください")
+        if new.travel_feed and not (300 <= new.travel_feed <= 20000):
+            raise RuntimeError("移動の速さは 300〜20000（0＝いちばん速い）で入れてください")
+        if not (-0.5 <= new.skew_comp <= 0.6):
+            raise RuntimeError("傾きの直しは -0.5〜0.6 で入れてください")
         lifted = new.frame_top + new.skew_comp * new.frame_w     # 傾き補正でいちばん持ち上がる左上
         if not (new.safe_x_min <= new.frame_x0 and new.frame_right <= new.safe_x_max
                 and new.safe_y_min <= new.frame_y0 and lifted <= new.safe_y_max):
             raise RuntimeError(f"この枠だとロボットの動ける範囲を出ます（X {new.safe_x_min:g}〜{new.safe_x_max:g}、"
                                f"Y {new.safe_y_min:g}〜{new.safe_y_max:g}）。数字を見直してください")
         self._save_calibration(**changes)
-        return {"message": "枠の数字を保存しました（" + "、".join(f"{self.FRAME_KEYS[k]} {v:g}" for k, v in changes.items()) + "）"}
+        return {"message": "保存しました（" + "、".join(f"{self.FRAME_KEYS[k]} {v:g}" for k, v in changes.items()) + "）"}
 
     # ── 1周 ──
     def step(self) -> bool:
