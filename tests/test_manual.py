@@ -157,7 +157,7 @@ def test_set_frame_by_typing(tmp_path, s):
     saved = json.loads((tmp_path / "calibration.json").read_text())
     assert (saved["frame_x0"], saved["frame_y0"], saved["frame_w"], saved["frame_h"], saved["text_dx"]) == (1.5, -2.0, 125.0, 182.5, 0.5)
     assert m.programs == []                                          # 動かしていない
-    for bad, word in ((dict(frame_w=10), "幅は"), (dict(frame_x0="あ"), "数字"), (dict(frame_y0=150, frame_h=180), "動ける範囲"),
+    for bad, word in ((dict(frame_w=10), "30〜220"), (dict(frame_x0="あ"), "数字"), (dict(frame_y0=150, frame_h=180), "動ける範囲"),
                       (dict(text_dy=30), "ずれ")):
         c = _run(q, w, "set_frame", **bad)
         assert c["status"] == "error" and word in c["result"]["message"], (bad, c["result"])

@@ -202,7 +202,7 @@ class Worker:
             raise RuntimeError("変える数字がありません")
         new = _replace(self.s, **changes)
         if not (30 <= new.frame_w <= 220 and 30 <= new.frame_h <= 300):
-            raise RuntimeError(f"幅は30〜220mm、高さは30〜300mmで入れてください（いま 幅{new.frame_w}・高さ{new.frame_h}）")
+            raise RuntimeError(f"右上の X は30〜220mm、Y は30〜300mmで入れてください（いま X{new.frame_w:g}・Y{new.frame_h:g}）")
         if abs(new.text_dx) > 20 or abs(new.text_dy) > 20:
             raise RuntimeError("文字のずれは ±20mm までにしてください")
         lifted = new.frame_top + new.skew_comp * new.frame_w     # 傾き補正でいちばん持ち上がる左上

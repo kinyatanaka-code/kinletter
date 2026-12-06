@@ -299,32 +299,43 @@ $("notifyTest").addEventListener("click", async () => {
   finally { b.disabled = false; refreshStatus(); }
 });
 
-// ── 枠の数字（打ち込み）：届いた校正値を欄に入れる。打ちかけの欄は上書きしない
+// ── 右上の座標（左下はいつも 0, 0）：届いた枠を欄に入れる。打ちかけの欄は上書きしない
 let lastCalib = null;
+const r1 = (v) => Math.round(v * 100) / 100;
 function fillFrameForm(c, force = false) {
   if (!c) return;
   lastCalib = c;
-  document.querySelectorAll("#frameForm [data-k]").forEach((inp) => {
+  const vals = { trX: r1(c.frame_x0 + c.frame_w), trY: r1(c.frame_y0 + c.frame_h), fDX: c.text_dx, fDY: c.text_dy };
+  Object.entries(vals).forEach(([id, v]) => {
+    const inp = $(id);
     if (!force && inp.classList.contains("dirty")) return;
-    inp.value = c[inp.dataset.k] ?? "";
+    inp.value = v ?? "";
     inp.classList.remove("dirty");
   });
 }
-document.querySelectorAll("#frameForm [data-k]").forEach((inp) =>
-  inp.addEventListener("input", () => inp.classList.toggle("dirty", !lastCalib || String(lastCalib[inp.dataset.k]) !== inp.value)));
-$("frameReset").addEventListener("click", () => fillFrameForm(lastCalib, true));
-$("frameForm").addEventListener("submit", async (e) => {
+["trX", "trY", "fDX", "fDY"].forEach((id) => $(id).addEventListener("input", () => $(id).classList.add("dirty")));
+
+$("topRightForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const args = {};
-  document.querySelectorAll("#frameForm .dirty").forEach((inp) => { if (inp.value.trim() !== "") args[inp.dataset.k] = inp.value.trim(); });
-  if (!Object.keys(args).length) {
-    $("manualMsg").className = "msg"; $("manualMsg").textContent = "変えた数字がありません";
+  const x = Number($("trX").value), y = Number($("trY").value);
+  if (!(x > 0) || !(y > 0)) {
+    $("manualMsg").className = "msg ng"; $("manualMsg").textContent = "右上の X と Y を数字で入れてください";
     return;
   }
-  await manual("set_frame", args);
+  // 左下はいつも原点 (0, 0)。右上の座標がそのまま幅と高さになる
+  await manual("set_frame", { frame_x0: 0, frame_y0: 0, frame_w: x, frame_h: y });
   if ($("manualMsg").classList.contains("ok")) {
-    document.querySelectorAll("#frameForm [data-k]").forEach((inp) => inp.classList.remove("dirty"));
-    schedulePreview();                 // 新しい枠で仕上がりを描き直す
+    ["trX", "trY"].forEach((id) => $(id).classList.remove("dirty"));
+    $("manualMsg").textContent = `右上を X${x} Y${y} にしました（左下は 0, 0）`;
+    schedulePreview();
+  }
+});
+
+$("offsetSave").addEventListener("click", async () => {
+  await manual("set_frame", { text_dx: $("fDX").value || 0, text_dy: $("fDY").value || 0 });
+  if ($("manualMsg").classList.contains("ok")) {
+    ["fDX", "fDY"].forEach((id) => $(id).classList.remove("dirty"));
+    schedulePreview();
   }
 });
 
