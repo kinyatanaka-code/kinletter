@@ -132,6 +132,11 @@
 <div class="modal" id="alignModal" hidden>
   <div class="card align-card" role="dialog" aria-modal="true" aria-labelledby="alignTitle">
     <div class="modal-head"><b id="alignTitle">位置合わせ</b><button class="btn small" id="alignClose" type="button">閉じる</button></div>
+    <div class="align-old" id="alignOld" hidden>
+      <b>ロボットPCが古い版です。</b>座標の表示などの直しがまだ効いていません。
+      <button class="btn small" data-act="restart" type="button">更新・再起動</button>
+      <small id="alignOldVer"></small>
+    </div>
     <div id="manualCard">
       <div class="pos"><span>X</span><b id="posX">—</b><span>Y</span><b id="posY">—</b><span>Z</span><b id="posZ" class="z">—</b><small>mm</small></div>
 

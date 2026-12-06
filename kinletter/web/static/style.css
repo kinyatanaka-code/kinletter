@@ -326,3 +326,6 @@ ol.setup .row .btn { flex: 1; }
 .tune .btn { justify-self: start; }
 .hint.raw { font-family: ui-monospace, monospace; font-size: 11px; word-break: break-all; }
 .pv-stats.warn, #pvStats.warn { color: var(--warn); }
+.align-old { margin: -4px 0 12px; padding: 10px 12px; border-radius: 10px; background: #fff4e5; border: 1px solid var(--warn); font-size: 13px; display: grid; gap: 6px; }
+.align-old .btn { justify-self: start; }
+.align-old small { color: var(--ink-2); }

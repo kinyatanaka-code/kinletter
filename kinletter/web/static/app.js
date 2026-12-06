@@ -270,12 +270,14 @@ function renderVersion(r, serverV) {
   const rv = r.version || "";
   const el = $("versionLine");
   const banner = $("oldBanner");
-  if (!r.online) { el.textContent = serverV ? `画面の版 ${serverV}` : ""; el.className = "hint"; banner.hidden = true; return; }
+  if (!r.online) { el.textContent = serverV ? `画面の版 ${serverV}` : ""; el.className = "hint"; banner.hidden = true; $("alignOld").hidden = true; return; }
   const old = !rv || (serverV && rv !== serverV);      // 版を送ってこないのは、さらに古い版
   el.textContent = old ? `ロボットPCが古い版です（ロボットPC ${rv || "不明"} ／ 画面 ${serverV || "—"}）`
                        : `ロボットPCは最新版です（${rv}）`;
   el.className = old ? "hint warn-text" : "hint";
   banner.hidden = !old;
+  $("alignOld").hidden = !old;
+  $("alignOldVer").textContent = old ? `ロボットPC ${rv || "不明"} ／ 画面 ${serverV || "—"}（2回押すと再起動。1分ほどで消えます）` : "";
   banner.innerHTML = old ? `ロボットPCが古い版のまま動いています（画面で直したことが効きません）
     <small>「設定」タブ →「更新・再起動」を2回押してください。1分たっても消えなければ、ロボットPCで worker の黒い画面を閉じて
     WORKER.bat をダブルクリックしてください。</small>` : "";
