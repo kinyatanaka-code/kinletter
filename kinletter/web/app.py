@@ -26,7 +26,7 @@ from pathlib import Path
 from flask import Flask, jsonify, redirect, request, send_from_directory, session
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from ..jobs import ACTIONS, CANCELLED, COMMANDS, DONE, DRAFT, ERROR, QUEUED, STATUSES, Job
+from ..jobs import ACTIONS, CANCELLED, COMMANDS, DONE, DRAFT, ERROR, QUEUED, RESTART, STATUSES, Job
 from ..jobs.sqlite import SQLiteQueue
 from ..notify import Notifier, job_label
 from ..pipeline import layout_job
@@ -231,6 +231,12 @@ def create_app(settings: Settings | None = None, env: dict | None = None,
         action = (request.get_json(force=True) or {}).get("action", "")
         if action not in ACTIONS:
             return jsonify(error="知らない合図"), 400
+        if action == RESTART:
+            robot = robot_view()
+            if not robot["online"]:
+                return jsonify(error="ロボットPCがオフラインなので、再起動の合図を受け取れません"), 409
+            if robot.get("state") in ("書き込み中", "紙の交換待ち"):
+                return jsonify(error="手紙を書いている途中です。書き終わってから更新・再起動してください"), 409
         q.send_action(action)
         return jsonify(ok=True)
 

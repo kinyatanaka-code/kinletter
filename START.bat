@@ -2,6 +2,8 @@
 REM kinletter launcher. ASCII only on purpose: cmd misreads UTF-8 Japanese in .bat files.
 REM   START.bat          update, self-check, then open a command prompt here
 REM   START.bat worker   update, self-check, then write letters from the cloud queue
+REM   START.bat autostart  same as worker, for PC startup: no prompt, starts paused (press Resume on the web).
+REM                        Used by the loop that INSTALL_AUTOSTART.bat puts in the Startup folder.
 REM   START.bat setup    reinstall libraries
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
@@ -62,6 +64,13 @@ if /i "%~1"=="worker" (
   "%VPY%" -m kinletter worker
   pause
   exit /b
+)
+
+if /i "%~1"=="autostart" (
+  REM runs the worker once and returns its exit code to the Startup loop
+  REM (0 = stopped by hand, 10 = update and restart requested from the web, other = crashed)
+  "%VPY%" -m kinletter worker --autostart
+  exit /b !errorlevel!
 )
 
 echo   help:            python -m kinletter --help

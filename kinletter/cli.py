@@ -175,10 +175,11 @@ def cmd_action(a, s: Settings):
 
 def cmd_worker(a, s: Settings):
     from .worker import Worker
-    if not a.fake and not _confirm("worker を起動すると、キューの手紙を順に書きます。", a.yes):
+    autostart = getattr(a, "autostart", False)
+    if not a.fake and not autostart and not _confirm("worker を起動すると、キューの手紙を順に書きます。", a.yes):
         return 1
-    Worker(open_queue(s), open_machine(s, a.fake), s).run_forever()
-    return 0
+    # 自動起動のときは人が前にいるとは限らないので、一時停止で始め、画面の「再開」で書き始める
+    return Worker(open_queue(s), open_machine(s, a.fake), s).run_forever(start_paused=autostart)
 
 
 def cmd_frame(a, s: Settings):
@@ -227,12 +228,15 @@ def build_parser() -> argparse.ArgumentParser:
 
     for act in ACTIONS:
         sub.add_parser(act, help={"pause": "一時停止", "resume": "再開", "cancel": "いまの1通を中止",
-                                  "next": "紙を交換した合図"}[act])
+                                  "next": "紙を交換した合図", "restart": "worker を更新・再起動"}[act])
 
     for name, h in (("worker", "キューを見て書き続ける"), ("frame", "枠をなぞる")):
         sp = sub.add_parser(name, help=h)
         sp.add_argument("--fake", action="store_true", help="ロボットなしで流れだけ確認")
         sp.add_argument("--yes", action="store_true", help="確認を省く（無人運転用）")
+        if name == "worker":
+            sp.add_argument("--autostart", action="store_true",
+                            help="PC起動時用：確認なしで、一時停止の状態から始める（画面の「再開」で書き始める）")
     return p
 
 

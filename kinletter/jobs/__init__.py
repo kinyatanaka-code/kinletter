@@ -18,8 +18,9 @@ DRAFT, QUEUED, PRINTING, DONE, ERROR, CANCELLED = "draft", "queued", "printing",
 STATUSES = (DRAFT, QUEUED, PRINTING, DONE, ERROR, CANCELLED)
 
 # 画面からの合図
-PAUSE, RESUME, CANCEL, NEXT = "pause", "resume", "cancel", "next"
-ACTIONS = (PAUSE, RESUME, CANCEL, NEXT)
+PAUSE, RESUME, CANCEL, NEXT, RESTART = "pause", "resume", "cancel", "next", "restart"
+ACTIONS = (PAUSE, RESUME, CANCEL, NEXT, RESTART)
+RESTART_EXIT_CODE = 10      # worker がこの番号で終わったら、START.bat が git pull して起動し直す
 
 # 画面からの手動操作（ロボットが書いていないときだけ実行。古い指示は捨てる）
 COMMANDS = ("position", "jog", "pen", "set_origin", "set_top_right", "goto", "frame")

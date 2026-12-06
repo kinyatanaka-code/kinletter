@@ -17,7 +17,7 @@ from typing import Callable
 from pathlib import Path
 
 from .gcode import frame_program
-from .jobs import CANCEL, CANCELLED, DONE, ERROR, NEXT, PAUSE, RESUME, Job, JobQueue
+from .jobs import CANCEL, CANCELLED, DONE, ERROR, NEXT, PAUSE, RESTART, RESTART_EXIT_CODE, RESUME, Job, JobQueue
 from .machine import Cancelled, Control, Machine, draw, run_safely
 from .pipeline import layout_job
 from .settings import ROOT, Settings, calibration_of, save_calibration
@@ -40,6 +40,7 @@ class Worker:
         self.need_paper = False      # 起動時は紙がセット済みとみなす
         self._state = ("", "")
         self._state_sent = 0.0
+        self.restart_requested = False
 
     def set_state(self, state: str, job_id: str = ""):
         """状態を伝える。同じ状態でも HEARTBEAT 秒ごとに送り直す（画面で「オンライン」を保つ）。"""
@@ -64,6 +65,9 @@ class Worker:
             self.control.cancel()
         elif act == NEXT:
             self._next = True
+        elif act == RESTART:
+            self.log("合図：更新・再起動（いまの1枚を書き終えてから）")
+            self.restart_requested = True
 
     def _wait_for_paper(self, job: Job):
         self.set_state("紙の交換待ち", job.id)
@@ -165,6 +169,8 @@ class Worker:
     def step(self) -> bool:
         """1周ぶん動く。Job か手動操作を処理したら True。"""
         self.poll()
+        if self.restart_requested:
+            return False
         if self.do_commands():
             return True
         if self.control.paused:
@@ -230,11 +236,16 @@ class Worker:
             except Exception as e:
                 self.log(f"校正値を送れませんでした（続行）: {e}")
 
-    def run_forever(self, poll_seconds: float = 1.0):
-        self.log("worker を開始しました（Ctrl+C で停止）")
+    def run_forever(self, poll_seconds: float = 1.0, start_paused: bool = False) -> int:
+        """終わるまで回す。返り値は終了コード（0=普通に終了、RESTART_EXIT_CODE=更新・再起動の合図）。"""
+        if start_paused:
+            self.control.pause()
+            self.log("worker を一時停止の状態で開始しました。画面の「再開」で書き始めます（Ctrl+C で停止）")
+        else:
+            self.log("worker を開始しました（Ctrl+C で停止）")
         self.publish_calibration()
         try:
-            while True:
+            while not self.restart_requested:
                 try:
                     if not self.step():
                         self.sleep(poll_seconds)
@@ -247,6 +258,10 @@ class Worker:
             self.log("停止しました")
         finally:
             try:
-                self.q.set_worker_state("停止中")
+                self.q.set_worker_state("再起動中" if self.restart_requested else "停止中")
             except Exception:
                 pass
+        if self.restart_requested:
+            self.log("更新・再起動します")
+            return RESTART_EXIT_CODE
+        return 0

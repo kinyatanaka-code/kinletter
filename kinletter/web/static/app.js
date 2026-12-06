@@ -207,7 +207,8 @@ $("modal").addEventListener("click", (e) => { if (e.target === $("modal")) $("mo
 function dotClass(r) {
   if (!r.online) return "dot stop";
   if (r.state === "書き込み中" || r.state === "紙の交換待ち") return "dot busy";
-  if (String(r.state).includes("エラー") || r.state === "一時停止中") return "dot stop";
+  if (String(r.state).includes("エラー")) return "dot stop";
+  if (r.state === "一時停止中" || r.state === "再起動中") return "dot pause";
   return "dot on";
 }
 
@@ -230,6 +231,7 @@ function renderRobot(r) {
     ? (r.job ? `No.${r.job} を処理中` : "") + (r.at ? `　最終連絡 ${r.at}` : "")
     : "ロボットPCで START.bat worker を起動すると、ここがオンラインになります。";
   $("paperCallout").hidden = !(r.online && r.state === "紙の交換待ち");
+  $("pausedCallout").hidden = !(r.online && r.state === "一時停止中");
   robotNow = r;
   renderCalib(r.calibration, r.calibration_at);
   setManualEnabled();
@@ -355,18 +357,24 @@ document.addEventListener("keydown", (e) => {
 
 document.querySelectorAll("[data-act]").forEach((b) => b.addEventListener("click", async () => {
   const act = b.dataset.act;
-  if (act === "cancel" && !b.classList.contains("armed")) {   // 2回押しで中止（誤操作よけ）
-    b.classList.add("armed"); b.textContent = "もう一度押すと中止します";
-    setTimeout(() => { b.classList.remove("armed"); b.textContent = "いまの1通を中止"; }, 3500);
+  const LABEL = { cancel: "いまの1通を中止", restart: "ロボットPCを最新版に更新・再起動" };
+  if (LABEL[act] && !b.classList.contains("armed")) {   // 2回押しで実行（誤操作よけ）
+    b.classList.add("armed");
+    b.textContent = act === "cancel" ? "もう一度押すと中止します" : "もう一度押すと更新・再起動します";
+    setTimeout(() => { b.classList.remove("armed"); b.textContent = LABEL[act]; }, 3500);
     return;
   }
   try {
     await api("/api/robot-action", { action: act });
     toast({ next: "次の1枚へ進む合図を送りました", pause: "一時停止の合図を送りました",
-            resume: "再開の合図を送りました", cancel: "中止の合図を送りました" }[act]);
-    if (act === "cancel") { b.classList.remove("armed"); b.textContent = "いまの1通を中止"; }
+            resume: "再開の合図を送りました", cancel: "中止の合図を送りました",
+            restart: "更新・再起動の合図を送りました（1分ほどで戻ります）" }[act]);
+    if (LABEL[act]) { b.classList.remove("armed"); b.textContent = LABEL[act]; }
     setTimeout(refreshStatus, 1500);
-  } catch (e) { toast(e.message); }
+  } catch (e) {
+    toast(e.message);
+    if (LABEL[act]) { b.classList.remove("armed"); b.textContent = LABEL[act]; }
+  }
 }));
 
 // ───────── はじめ ─────────

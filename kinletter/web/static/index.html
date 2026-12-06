@@ -101,6 +101,7 @@
       <h2>いまのロボット</h2>
       <div class="state-big"><span class="dot" id="stDot"></span><span id="stText">—</span></div>
       <div class="state-sub" id="stSub"></div>
+      <div class="callout" id="pausedCallout" hidden>一時停止中です。便箋とペンがセットされていて、位置合わせが済んでいれば「再開」で書き始めます。</div>
       <div class="callout" id="paperCallout" hidden>1枚書き終わりました。新しい便箋に替えて、位置がずれていれば右の「位置合わせ」で原点を合わせ直してから「紙を替えた」を押してください。</div>
       <div class="ctrl">
         <button class="btn primary next" data-act="next">紙を替えた（次の1枚へ）</button>
@@ -109,6 +110,10 @@
         <button class="btn danger" data-act="cancel" id="cancelBtn" style="grid-column:1/-1">いまの1通を中止</button>
       </div>
       <p class="hint">合図はロボットPCが次の区切り（数秒以内）で受け取ります。エラーで止まったときは、紙と機械を確かめてから「再開」。</p>
+      <div class="restart-row">
+        <button class="btn small" data-act="restart" id="restartBtn">ロボットPCを最新版に更新・再起動</button>
+        <span class="hint" style="margin:0">クラウドでコードを直したあとに押すと、ロボットPCが取り込んで起動し直します（一時停止で戻ります）。</span>
+      </div>
 
       <h2 style="margin-top:22px">チャット通知（Google Chat）</h2>
       <div class="notify-row">

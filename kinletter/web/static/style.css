@@ -50,6 +50,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .dot.on { background: var(--ok); box-shadow: 0 0 0 3px rgba(46, 125, 79, .15); }
 .dot.busy { background: var(--warn); animation: pulse 1.4s infinite; }
 .dot.stop { background: var(--ng); }
+.dot.pause { background: var(--warn); }
 @keyframes pulse { 50% { opacity: .35; } }
 
 /* ── タブ ── */
@@ -149,6 +150,10 @@ dl.kv dt { color: var(--muted); }
 dl.kv dd { margin: 0; }
 ol.steps { padding-left: 1.2em; margin: 0; line-height: 1.9; font-size: 14px; color: var(--ink-2); }
 h2 { font-size: 15px; margin: 0 0 14px; }
+
+.restart-row { display: flex; align-items: center; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
+.restart-row .btn { white-space: nowrap; }
+.btn.armed { background: var(--warn); border-color: var(--warn); color: #fff; }
 
 /* ── チャット通知 ── */
 .notify-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
