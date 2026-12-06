@@ -18,6 +18,7 @@
 <nav class="tabs" role="tablist">
   <button class="tab" role="tab" data-tab="compose" aria-selected="true">手紙</button>
   <button class="tab" role="tab" data-tab="jobs">依頼の一覧<span class="count" id="countWaiting">0</span></button>
+  <button class="tab" role="tab" data-tab="settings">設定</button>
 </nav>
 
 <main>
@@ -153,26 +154,6 @@
         </div>
       </details>
 
-      <details class="card fold" id="settingsBox">
-        <summary>設定<span class="fold-note">更新・チャット通知・いまの枠</span></summary>
-        <div class="settings-body">
-          <div class="set-item">
-            <div><b>ロボットPCを最新版にする</b><p class="hint">クラウドでコードを直したあとに押します。1分ほどで一時停止の状態に戻ります。</p>
-              <p class="hint" id="versionLine"></p></div>
-            <button class="btn small" data-act="restart" id="restartBtn">更新・再起動</button>
-          </div>
-          <div class="set-item">
-            <div><b>チャット通知</b>
-              <div id="notifyState" class="notify-state">—</div>
-              <p class="hint" id="notifyDetail"></p></div>
-            <button class="btn small" id="notifyTest">テスト送信</button>
-          </div>
-          <div class="set-item column">
-            <b>いまの枠</b>
-            <dl class="kv" id="calib"><dt>受信</dt><dd>まだ届いていません</dd></dl>
-          </div>
-        </div>
-      </details>
       </div>
       <div class="card preview">
         <div class="pv-head">
@@ -197,6 +178,29 @@
       </div>
     </div>
     <div class="jobs" id="jobs"></div>
+  </section>
+
+  <!-- ───────── 設定 ───────── -->
+  <section id="tab-settings" hidden>
+    <div class="card settings-card">
+      <div class="settings-body">
+        <div class="set-item">
+          <div><b>ロボットPCを最新版にする</b><p class="hint">クラウドでコードを直したあとに押します。1分ほどで一時停止の状態に戻ります。</p>
+            <p class="hint" id="versionLine"></p></div>
+          <button class="btn small" data-act="restart" id="restartBtn">更新・再起動</button>
+        </div>
+        <div class="set-item">
+          <div><b>チャット通知</b>
+            <div id="notifyState" class="notify-state">—</div>
+            <p class="hint" id="notifyDetail"></p></div>
+          <button class="btn small" id="notifyTest">テスト送信</button>
+        </div>
+        <div class="set-item column">
+          <b>いまの枠</b>
+          <dl class="kv" id="calib"><dt>受信</dt><dd>まだ届いていません</dd></dl>
+        </div>
+      </div>
+    </div>
   </section>
 
 </main>

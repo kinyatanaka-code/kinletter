@@ -34,7 +34,8 @@ function esc(s) {
 // ───────── タブ ─────────
 function showTab(name) {
   document.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === name));
-  ["compose", "jobs"].forEach((t) => ($(`tab-${t}`).hidden = t !== name));
+  ["compose", "jobs", "settings"].forEach((t) => ($(`tab-${t}`).hidden = t !== name));
+  if (name === "settings") refreshStatus();
   if (name === "jobs") loadJobs();
 }
 document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
@@ -275,7 +276,7 @@ function renderVersion(r, serverV) {
   el.className = old ? "hint warn-text" : "hint";
   banner.hidden = !old;
   banner.innerHTML = old ? `ロボットPCが古い版のまま動いています（画面で直したことが効きません）
-    <small>「設定」→「更新・再起動」を2回押してください。1分たっても消えなければ、ロボットPCで worker の黒い画面を閉じて
+    <small>「設定」タブ →「更新・再起動」を2回押してください。1分たっても消えなければ、ロボットPCで worker の黒い画面を閉じて
     INSTALL_AUTOSTART.bat をダブルクリックしてください。</small>` : "";
 }
 

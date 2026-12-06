@@ -167,6 +167,7 @@ details.more > summary { cursor: pointer; font-size: 13px; color: var(--ink-2); 
 .more-body { display: grid; gap: 10px; padding-top: 10px; }
 .btn.big { padding: 15px 18px; font-size: 16px; }
 .settings-body { display: grid; gap: 16px; }
+.settings-card { max-width: 720px; margin: 0 auto; }
 .set-item { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .set-item:first-child { border-top: 0; padding-top: 0; }
 .set-item.column { flex-direction: column; }
@@ -253,7 +254,7 @@ ol.setup .row .btn { flex: 1; }
 @media (max-width: 860px) {
   .compose { grid-template-columns: 1fr; gap: 16px; }
   .left-col { display: contents; }               /* スマホ：入力 → 仕上がり → 位置合わせ → 設定 の順に */
-  .form-card { order: 1; } .compose > .preview { order: 2; } #alignBox { order: 3; } #settingsBox { order: 4; }
+  .form-card { order: 1; } .compose > .preview { order: 2; } #alignBox { order: 3; }
   .status-strip { flex-direction: column; align-items: stretch; text-align: center; gap: 12px; }
   .status-strip .state-big { justify-content: center; }
   .strip-actions { flex-direction: column; align-items: stretch; gap: 10px; }
