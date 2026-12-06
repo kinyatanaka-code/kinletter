@@ -169,6 +169,7 @@ details.more > summary { cursor: pointer; font-size: 13px; color: var(--ink-2); 
 .set-item.column { flex-direction: column; }
 .set-item .btn { white-space: nowrap; }
 .set-item .hint { margin-top: 2px; }
+.hint.warn-text { color: var(--ng); font-weight: 600; }
 .state-big { display: flex; align-items: center; gap: 14px; font-size: 26px; font-weight: 700; margin: 6px 0 4px; }
 .state-big .dot { width: 14px; height: 14px; }
 .state-sub { color: var(--ink-2); font-size: 14px; min-height: 20px; }

@@ -223,7 +223,8 @@ def create_app(settings: Settings | None = None, env: dict | None = None,
         counts = {st: 0 for st in STATUSES}
         for j in q.list(limit=500):
             counts[j.status] = counts.get(j.status, 0) + 1
-        return jsonify(robot=robot_view(), counts=counts, notify=notifier.describe())
+        from .. import code_version
+        return jsonify(robot=robot_view(), counts=counts, notify=notifier.describe(), server_version=code_version())
 
     @app.post("/api/robot-action")
     @login_required
@@ -357,7 +358,7 @@ def create_app(settings: Settings | None = None, env: dict | None = None,
             d = request.get_json(force=True) or {}
             state, job_id = str(d.get("state", ""))[:40], str(d.get("job", ""))[:20]
             before = q.worker_state()
-            q.set_worker_state(state, job_id)
+            q.set_worker_state(state, job_id, str(d.get("version", ""))[:12])
             if state == "紙の交換待ち" and (before.get("state"), before.get("job")) != (state, job_id):
                 job = q.get(job_id) if job_id else None
                 label = job_label(job) if job else f"No.{job_id}"

@@ -88,7 +88,8 @@ class HttpQueue:
         return (self._call("POST", "/take-action") or {}).get("action", "")
 
     def set_worker_state(self, state: str, job_id: str = "") -> None:
-        self._call("POST", "/state", {"state": state, "job": job_id})
+        from .. import code_version
+        self._call("POST", "/state", {"state": state, "job": job_id, "version": code_version()})
 
     def worker_state(self) -> dict:
         return self._call("GET", "/state")

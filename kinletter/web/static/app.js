@@ -223,8 +223,9 @@ function dotClass(r) {
 
 async function refreshStatus() {
   try {
-    const { robot, counts, notify } = await api("/api/robot-status");
+    const { robot, counts, notify, server_version } = await api("/api/robot-status");
     renderNotify(notify);
+    renderVersion(robot, server_version);
     const text = robot.online ? robot.state + (robot.job ? `（No.${robot.job}）` : "") : "ロボットPC オフライン";
     $("robotDot").className = dotClass(robot);
     $("robotText").textContent = text;
@@ -260,6 +261,18 @@ function renderRobot(r) {
     .map(([act, label]) => `<button class="linkbtn${act === "cancel" ? " danger-link" : ""}" data-act="${act}">${label}</button>`).join("");
   renderCalib(r.calibration, r.calibration_at);
   setManualEnabled();
+}
+
+// ロボットPCの版と画面の版を見比べる（違えば、ロボットPCが古い版のまま）
+function renderVersion(r, serverV) {
+  const rv = r.version || "";
+  const el = $("versionLine");
+  if (!r.online || !rv) { el.textContent = serverV ? `画面の版 ${serverV}` : ""; el.className = "hint"; return; }
+  const old = serverV && rv !== serverV;
+  el.textContent = old ? `ロボットPCが古い版です（ロボットPC ${rv} ／ 画面 ${serverV}）。「更新・再起動」を押してください`
+                       : `ロボットPCは最新版です（${rv}）`;
+  el.className = old ? "hint warn-text" : "hint";
+  if (old) $("settingsBox").open = true;
 }
 
 function renderNotify(n) {

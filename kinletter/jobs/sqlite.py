@@ -139,8 +139,9 @@ class SQLiteQueue:
             c.execute("COMMIT")
         return row["value"] if row else ""
 
-    def set_worker_state(self, state: str, job_id: str = "") -> None:
-        self._set("worker", json.dumps({"state": state, "job": job_id, "at": _now()}, ensure_ascii=False))
+    def set_worker_state(self, state: str, job_id: str = "", version: str = "") -> None:
+        self._set("worker", json.dumps({"state": state, "job": job_id, "at": _now(), "version": version},
+                                       ensure_ascii=False))
 
     def worker_state(self) -> dict:
         v = self._get("worker")

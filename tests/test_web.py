@@ -124,3 +124,11 @@ def test_manual_from_screen_end_to_end(app, client, s, tmp_path):
         assert client.get("/api/robot-status").get_json()["robot"]["calibration"]["frame_x0"] == 0.0
     finally:
         server.shutdown()
+
+
+def test_robot_version_is_shown(client):
+    """ロボットPCが送ってきた版が画面に届く（画面の版と見比べて、古いままか分かる）。"""
+    client.post("/api/robot/state", headers={"Authorization": f"Bearer {TOKEN}"},
+                json={"state": "待機中", "job": "", "version": "abc1234"})
+    d = client.get("/api/robot-status").get_json()
+    assert d["robot"]["version"] == "abc1234" and "server_version" in d
