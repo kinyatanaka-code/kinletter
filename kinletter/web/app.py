@@ -170,7 +170,7 @@ def create_app(settings: Settings | None = None, env: dict | None = None,
             problems.append("フォントに無い字: " + " ".join(res.missing))
         return {"ok": not problems, "problems": problems, "missing": res.missing, "h": res.h,
                 "columns": len(res.columns), "strokes": len(res.machine),
-                "layout_text": res.as_text(), "svg": to_svg(res, s)}
+                "layout_text": res.as_text(), "svg": to_svg(res, s, footer=False)}
 
     @app.post("/api/preview")
     @login_required

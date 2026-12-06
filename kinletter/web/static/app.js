@@ -90,7 +90,6 @@ function schedulePreview() {
   $("composeMsg").textContent = "";
   schedulePreview();
 }));
-$("previewBtn").addEventListener("click", preview);
 
 document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", async () => {
   mode = b.dataset.mode;
@@ -116,7 +115,8 @@ $("submitBtn").addEventListener("click", async () => {
   try {
     const { job } = await api("/api/jobs", letterData());
     msg.className = "msg ok";
-    msg.textContent = `依頼しました（No.${job.id}・${STATUS[job.status]}）。ロボットPCが順番に書きます。`;
+    msg.textContent = job.status === "draft" ? `依頼しました（No.${job.id}）。承認されたら書きます。`
+                                              : `依頼しました（No.${job.id}）。順番に書きます。`;
     ["company", "recipient", "body", "layout", "situation"].forEach((id) => ($(id).value = ""));
     $("copies").value = 1; $("bodyCount").textContent = "0字";
     refreshStatus();
@@ -143,7 +143,7 @@ $("aiBtn").addEventListener("click", async () => {
 
 // ───────── 一覧 ─────────
 const FILTERS = {
-  active: ["draft", "queued", "printing"], done: ["done"], problem: ["error", "cancelled"], all: null,
+  active: ["draft", "queued", "printing", "error"], done: ["done", "cancelled"],
 };
 document.querySelectorAll("#filters button").forEach((b) => b.addEventListener("click", () => {
   filter = b.dataset.f;
@@ -224,15 +224,29 @@ async function refreshStatus() {
   } catch (e) { /* 次の周回で */ }
 }
 
+// 状態ごとに「いま押すボタン」を1つだけ大きく出す
+const MAIN = {
+  "一時停止中":   { help: "紙とペンをセットし、下の「位置合わせ」が済んだら書き始められます。", main: ["resume", "書き始める"] },
+  "待機中":       { help: "依頼が来たら自動で書きます。", sub: [["pause", "一時停止"]] },
+  "書き込み中":   { help: "", main: ["pause", "一時停止"], sub: [["cancel", "いまの1通を中止"]] },
+  "紙の交換待ち": { help: "1枚書き終わりました。新しい便箋に替えて押してください。", main: ["next", "紙を替えた"], sub: [["cancel", "いまの1通を中止"]] },
+  "エラーで停止中": { help: "紙と機械を確かめてから押してください。止まった理由は「依頼の一覧」にあります。", main: ["resume", "確かめたので再開"] },
+  "再起動中":     { help: "ロボットPCが最新版を取り込んでいます。1分ほどで戻ります。" },
+};
+
 function renderRobot(r) {
+  robotNow = r;
   $("stDot").className = dotClass(r);
   $("stText").textContent = r.online ? r.state : "オフライン";
-  $("stSub").textContent = r.online
-    ? (r.job ? `No.${r.job} を処理中` : "") + (r.at ? `　最終連絡 ${r.at}` : "")
-    : "ロボットPCで START.bat worker を起動すると、ここがオンラインになります。";
-  $("paperCallout").hidden = !(r.online && r.state === "紙の交換待ち");
-  $("pausedCallout").hidden = !(r.online && r.state === "一時停止中");
-  robotNow = r;
+  const m = r.online ? (MAIN[r.state] || {}) : { help: "ロボットPCの電源を入れてください（自動で起動します）。" };
+  const sub = [];
+  if (r.online && r.job) sub.push(`No.${r.job}`);
+  if (m.help) sub.push(m.help);
+  $("stSub").textContent = sub.join("　");
+  $("mainAction").innerHTML = m.main
+    ? `<button class="btn primary wide big" data-act="${m.main[0]}">${m.main[1]}</button>` : "";
+  $("subActions").innerHTML = (m.sub || [])
+    .map(([act, label]) => `<button class="linkbtn${act === "cancel" ? " danger-link" : ""}" data-act="${act}">${label}</button>`).join("");
   renderCalib(r.calibration, r.calibration_at);
   setManualEnabled();
 }
@@ -270,7 +284,7 @@ function loadRobot() { refreshStatus(); }
 // ───────── 位置合わせ（手動操作）─────────
 let robotNow = { online: false, state: "" };
 let manualBusy = false;
-let step = 1;
+let step = 5;
 const MANUAL_MSG = {
   position: "位置を読んでいます…", jog: "動かしています…", pen: "ペンを動かしています…",
   set_origin: "原点を合わせています…", set_top_right: "枠を登録しています…",
@@ -355,27 +369,31 @@ document.addEventListener("keydown", (e) => {
   manual("jog", { dx: dir[0] * step, dy: dir[1] * step });
 });
 
-document.querySelectorAll("[data-act]").forEach((b) => b.addEventListener("click", async () => {
+const ACT_LABEL = { cancel: "いまの1通を中止", restart: "更新・再起動" };
+const ACT_DONE = { next: "次の1枚へ進みます", pause: "一時停止しました", resume: "書き始めます",
+                   cancel: "中止の合図を送りました", restart: "更新・再起動します（1分ほどで戻ります）" };
+document.addEventListener("click", async (ev) => {
+  const b = ev.target.closest("[data-act]");
+  if (!b) return;
   const act = b.dataset.act;
-  const LABEL = { cancel: "いまの1通を中止", restart: "ロボットPCを最新版に更新・再起動" };
-  if (LABEL[act] && !b.classList.contains("armed")) {   // 2回押しで実行（誤操作よけ）
+  if (ACT_LABEL[act] && !b.classList.contains("armed")) {   // 中止と再起動は2回押し（誤操作よけ）
     b.classList.add("armed");
-    b.textContent = act === "cancel" ? "もう一度押すと中止します" : "もう一度押すと更新・再起動します";
-    setTimeout(() => { b.classList.remove("armed"); b.textContent = LABEL[act]; }, 3500);
+    b.textContent = "もう一度押すと" + (act === "cancel" ? "中止" : "更新・再起動");
+    setTimeout(() => { b.classList.remove("armed"); b.textContent = ACT_LABEL[act]; }, 3500);
     return;
   }
+  b.disabled = true;
   try {
     await api("/api/robot-action", { action: act });
-    toast({ next: "次の1枚へ進む合図を送りました", pause: "一時停止の合図を送りました",
-            resume: "再開の合図を送りました", cancel: "中止の合図を送りました",
-            restart: "更新・再起動の合図を送りました（1分ほどで戻ります）" }[act]);
-    if (LABEL[act]) { b.classList.remove("armed"); b.textContent = LABEL[act]; }
+    toast(ACT_DONE[act]);
     setTimeout(refreshStatus, 1500);
   } catch (e) {
     toast(e.message);
-    if (LABEL[act]) { b.classList.remove("armed"); b.textContent = LABEL[act]; }
+  } finally {
+    b.disabled = false;
+    if (ACT_LABEL[act]) { b.classList.remove("armed"); b.textContent = ACT_LABEL[act]; }
   }
-}));
+});
 
 // ───────── はじめ ─────────
 (async () => {

@@ -13,7 +13,7 @@ from .settings import Settings
 MARGIN = 10.0
 
 
-def to_svg(res: LayoutResult, s: Settings, title: str = "") -> str:
+def to_svg(res: LayoutResult, s: Settings, title: str = "", footer: bool = True) -> str:
     x0, y0 = s.frame_x0 - MARGIN, s.frame_y0 - MARGIN
     w, h = s.frame_w + 2 * MARGIN, s.frame_h + 2 * MARGIN + 12
     top = s.frame_top + MARGIN
@@ -43,6 +43,9 @@ def to_svg(res: LayoutResult, s: Settings, title: str = "") -> str:
         pts = " ".join(f"{X(x):.1f},{Y(y):.1f}" for x, y in st)
         out.append(f'<polyline points="{pts}" fill="none" stroke="#1d2a5a" stroke-width="0.45" '
                    f'stroke-linecap="round" stroke-linejoin="round"/>')
+    if not footer:
+        out.append("</svg>")
+        return "\n".join(out)
     status = "OK" if res.ok else "NG: " + " / ".join(res.problems)
     info = f"{title}  文字{res.h}mm・{len(res.columns)}列・線{len(res.paper)}本  {status}"
     out.append(f'<text x="2" y="{h - 3:.1f}" font-size="3.2" fill="{"#1d2a5a" if res.ok else "#b3261e"}" '

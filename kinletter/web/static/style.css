@@ -98,6 +98,8 @@ textarea.mono { font-family: inherit; letter-spacing: .05em; }
 .btn:disabled { opacity: .5; cursor: default; }
 .actions { display: flex; gap: 10px; margin-top: 6px; }
 .msg { margin-top: 12px; font-size: 13px; line-height: 1.6; }
+#submitBtn { margin-top: 14px; }
+#moreBox { margin-bottom: 4px; }
 .msg.ok { color: var(--ok); }
 .msg.ng { color: var(--ng); }
 
@@ -137,14 +139,37 @@ textarea.mono { font-family: inherit; letter-spacing: .05em; }
 .empty { text-align: center; color: var(--muted); padding: 40px 0; }
 
 /* ── ロボット ── */
-.robot { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+.robot { display: grid; gap: 16px; max-width: 640px; margin: 0 auto; }
+.state-card { text-align: center; padding: 26px 22px; }
+.state-card .state-big { justify-content: center; }
+.state-card .state-sub { line-height: 1.7; }
+.main-action { margin-top: 16px; }
+.main-action:empty { display: none; }
+.sub-actions { display: flex; justify-content: center; gap: 18px; margin-top: 12px; }
+.sub-actions:empty { display: none; }
+.linkbtn.danger-link { color: var(--ng); }
+.linkbtn.armed { color: #fff; background: var(--ng); padding: 4px 10px; border-radius: 6px; text-decoration: none; }
+
+/* 畳める箱 */
+details.fold { padding: 0; }
+details.fold > summary { list-style: none; cursor: pointer; padding: 18px 20px; font-weight: 700; display: flex; align-items: baseline; gap: 10px; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::after { content: "＋"; margin-left: auto; color: var(--muted); font-weight: 400; }
+details.fold[open] > summary::after { content: "－"; }
+details.fold > :not(summary) { padding: 0 20px 20px; }
+.fold-note { font-size: 12px; font-weight: 400; color: var(--muted); }
+details.more > summary { cursor: pointer; font-size: 13px; color: var(--ink-2); padding: 6px 0; }
+.more-body { display: grid; gap: 10px; padding-top: 10px; }
+.btn.big { padding: 15px 18px; font-size: 16px; }
+.settings-body { display: grid; gap: 16px; }
+.set-item { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.set-item:first-child { border-top: 0; padding-top: 0; }
+.set-item.column { flex-direction: column; }
+.set-item .btn { white-space: nowrap; }
+.set-item .hint { margin-top: 2px; }
 .state-big { display: flex; align-items: center; gap: 14px; font-size: 26px; font-weight: 700; margin: 6px 0 4px; }
 .state-big .dot { width: 14px; height: 14px; }
 .state-sub { color: var(--ink-2); font-size: 14px; min-height: 20px; }
-.ctrl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
-.ctrl .btn { padding: 16px; }
-.ctrl .next { grid-column: 1 / -1; font-size: 17px; padding: 18px; }
-.callout { margin-top: 16px; padding: 12px 14px; border-radius: 10px; background: #fbefd9; color: #7a5212; font-size: 13px; line-height: 1.7; }
 dl.kv { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; font-size: 14px; }
 dl.kv dt { color: var(--muted); }
 dl.kv dd { margin: 0; }
@@ -168,11 +193,11 @@ h2 { font-size: 15px; margin: 0 0 14px; }
 .pos span { color: var(--muted); font-size: 13px; }
 .pos b { font-size: 22px; min-width: 72px; }
 .pos small { color: var(--muted); }
-.jog { display: grid; justify-items: center; gap: 12px; padding: 14px; border-radius: 12px; background: #fcfaf4; border: 1px dashed var(--line); }
+.jog { display: grid; justify-items: center; gap: 12px; padding: 14px; border-radius: 12px; background: #fcfaf4; border: 1px dashed var(--line); margin-bottom: 14px; }
 .steps-sel { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); }
-.steps-sel button { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 4px 10px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.steps-sel button { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 14px; cursor: pointer; }
 .steps-sel button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); border-color: var(--ink); }
-.pad { display: grid; grid-template-columns: 64px 64px 64px; grid-template-rows: 56px 56px 56px; gap: 6px; }
+.pad { display: grid; grid-template-columns: 68px 68px 68px; grid-template-rows: 60px 60px 60px; gap: 6px; }
 .padbtn { border: 1px solid var(--line); background: #fff; border-radius: 12px; font-size: 20px; color: var(--ink); cursor: pointer; }
 .padbtn:hover:not(:disabled) { border-color: var(--ink-2); }
 .padbtn:active:not(:disabled) { background: var(--chip); }
