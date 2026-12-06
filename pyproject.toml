@@ -14,7 +14,7 @@ dependencies = [
 [project.optional-dependencies]
 ai = ["anthropic>=0.40"]
 sheets = ["gspread>=6.0", "google-auth>=2.0"]
-web = ["flask>=3.0", "gunicorn>=22"]
+web = ["flask>=3.0", "gunicorn>=22", "google-auth>=2.0", "requests>=2.31"]
 dev = ["pytest>=8"]
 
 [project.scripts]

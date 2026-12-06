@@ -9,6 +9,8 @@
   KINLETTER_SECRET       ログインを保つための秘密の文字列（任意。無ければ起動ごとに作る＝再起動でログアウト）
   KINLETTER_DB_PATH      キューの保存先（Railway は Volume を /data に付けて /data/kinletter.db）
   ANTHROPIC_API_KEY      AI で主文を作るとき（任意）
+  GOOGLE_CHAT_SA_KEY ＋ KINLETTER_CHAT_SPACE  書き終わりなどを Google Chat に kinbot の名前で知らせる（任意）
+  KINLETTER_CHAT_WEBHOOK                      または Webhook で知らせる（任意）
 """
 from __future__ import annotations
 
@@ -22,9 +24,11 @@ from functools import wraps
 from pathlib import Path
 
 from flask import Flask, jsonify, redirect, request, send_from_directory, session
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from ..jobs import ACTIONS, CANCELLED, COMMANDS, DONE, DRAFT, ERROR, QUEUED, STATUSES, Job
 from ..jobs.sqlite import SQLiteQueue
+from ..notify import Notifier, job_label
 from ..pipeline import layout_job
 from ..preview import to_svg
 from ..settings import Settings, calibration_values, load_settings
@@ -33,7 +37,8 @@ STATIC = Path(__file__).parent / "static"
 ONLINE_SECONDS = 90          # この秒数以内に連絡があればロボットPCは「オンライン」（worker は15秒ごと＋区切りごとに連絡）
 
 
-def create_app(settings: Settings | None = None, env: dict | None = None) -> Flask:
+def create_app(settings: Settings | None = None, env: dict | None = None,
+               notifier: Notifier | None = None) -> Flask:
     env = os.environ if env is None else env
     base = settings or load_settings()
     password = env.get("KINLETTER_PASSWORD", "").strip()          # 貼り付けで混ざる前後の空白・改行は無視
@@ -42,6 +47,8 @@ def create_app(settings: Settings | None = None, env: dict | None = None) -> Fla
         raise RuntimeError("KINLETTER_PASSWORD と KINLETTER_ROBOT_TOKEN を設定してください")
 
     app = Flask(__name__, static_folder=None)
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)     # Railway の https・ドメインを正しく見る
+    notifier = notifier or Notifier(env)
     app.secret_key = env.get("KINLETTER_SECRET") or secrets.token_hex(32)
     app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
                       SESSION_COOKIE_SECURE=env.get("KINLETTER_INSECURE_COOKIE") != "1",
@@ -216,7 +223,7 @@ def create_app(settings: Settings | None = None, env: dict | None = None) -> Fla
         counts = {st: 0 for st in STATUSES}
         for j in q.list(limit=500):
             counts[j.status] = counts.get(j.status, 0) + 1
-        return jsonify(robot=robot_view(), counts=counts)
+        return jsonify(robot=robot_view(), counts=counts, notify=notifier.describe())
 
     @app.post("/api/robot-action")
     @login_required
@@ -225,6 +232,16 @@ def create_app(settings: Settings | None = None, env: dict | None = None) -> Fla
         if action not in ACTIONS:
             return jsonify(error="知らない合図"), 400
         q.send_action(action)
+        return jsonify(ok=True)
+
+    @app.post("/api/notify/test")
+    @login_required
+    def notify_test():
+        try:
+            notifier.send(f"【kinletter】チャット通知のテストです。書き終わり・エラー・紙の交換待ちをここに知らせます。\n{request.host_url}")
+        except Exception as e:
+            notifier.last_error = str(e)[:300]
+            return jsonify(error=f"送れませんでした: {e}"), 502
         return jsonify(ok=True)
 
     @app.post("/api/manual")
@@ -298,11 +315,19 @@ def create_app(settings: Settings | None = None, env: dict | None = None) -> Fla
         if not job:
             return jsonify(error="ありません"), 404
         d = request.get_json(force=True) or {}
+        before = job.status
         if d.get("status") in STATUSES:
             job.status = d["status"]
         job.done_copies = int(d.get("done_copies", job.done_copies))
         job.note = str(d.get("note", job.note))[:300]
         q.update(job)
+        if job.status != before:
+            if job.status == DONE:
+                notifier.notify("done", f"【kinletter】{job_label(job)} の手紙を書き終わりました"
+                                        f"（{job.done_copies}枚）\n{request.host_url}")
+            elif job.status == ERROR:
+                notifier.notify("error", f"【kinletter】{job_label(job)} で止まりました：{job.note}\n"
+                                         f"画面で確認してください {request.host_url}")
         return jsonify(ok=True)
 
     @app.post("/api/robot/action")
@@ -324,7 +349,15 @@ def create_app(settings: Settings | None = None, env: dict | None = None) -> Fla
     def r_state():
         if request.method == "POST":
             d = request.get_json(force=True) or {}
-            q.set_worker_state(str(d.get("state", ""))[:40], str(d.get("job", ""))[:20])
+            state, job_id = str(d.get("state", ""))[:40], str(d.get("job", ""))[:20]
+            before = q.worker_state()
+            q.set_worker_state(state, job_id)
+            if state == "紙の交換待ち" and (before.get("state"), before.get("job")) != (state, job_id):
+                job = q.get(job_id) if job_id else None
+                label = job_label(job) if job else f"No.{job_id}"
+                done = f"{job.done_copies}/{job.copies}枚目まで" if job else "1枚"
+                notifier.notify("paper", f"【kinletter】{label} の{done}書き終わりました。"
+                                         f"新しい便箋に替えて「紙を替えた」を押してください\n{request.host_url}")
             return jsonify(ok=True)
         return jsonify(q.worker_state())
 

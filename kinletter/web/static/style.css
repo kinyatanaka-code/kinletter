@@ -150,6 +150,12 @@ dl.kv dd { margin: 0; }
 ol.steps { padding-left: 1.2em; margin: 0; line-height: 1.9; font-size: 14px; color: var(--ink-2); }
 h2 { font-size: 15px; margin: 0 0 14px; }
 
+/* ── チャット通知 ── */
+.notify-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.notify-state { font-size: 14px; font-weight: 600; }
+.notify-state.off { color: var(--muted); font-weight: 400; }
+.notify-row .btn { white-space: nowrap; }
+
 /* ── 位置合わせ ── */
 .pos-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .pos-row .btn { white-space: nowrap; }

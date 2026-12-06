@@ -57,6 +57,22 @@
 この機体にはホーミング（決まった位置へ戻る機能）が無く、電源を入れたときの位置は当てになりません。
 書き始める前に毎回「ここを原点にする」で、紙の角に合わせてください。
 
+## 4. チャット通知（任意）
+
+書き終わり・エラー・紙の交換待ちを Google Chat のスペースに知らせる。送り方は kinbot と同じ2通り。
+
+**A. kinbot の名前で送る（おすすめ）**
+1. kinbot の Railway の Variables から `GOOGLE_CHAT_SA_KEY` の値をコピーし、kinletter の Variables に同じ名前で入れる
+2. 知らせたいスペースを Google Chat で開き、「アプリと統合」→「アプリを追加」で **kinbot** を追加する
+3. そのスペースの URL（または `spaces/AAAA…`）を、kinletter の Variables の `KINLETTER_CHAT_SPACE` に入れる
+
+**B. Webhook で送る**
+1. スペースの「アプリと統合」→「Webhook」で URL を作る
+2. その URL を `KINLETTER_CHAT_WEBHOOK` に入れる
+
+画面の「ロボット」タブの「チャット通知」→「テスト送信」で確かめられる。
+知らせる種類を絞るときは `KINLETTER_NOTIFY`（例 `done,error`。既定は `done,error,paper`）。
+
 ## うまくいかないとき
 
 | 症状 | 見るところ |
@@ -65,3 +81,4 @@
 | ロボットが「オフライン」のまま | ロボットPCで `START.bat`。`server_url` と `secrets\robot_token.txt` を確認 |
 | デプロイのたびに一覧が消える | Volume が `/data` に付いているか |
 | プレビューと実際の位置がずれる | worker を起動し直す（起動時に校正値をクラウドへ送る） |
+| チャットが届かない | 「テスト送信」の失敗理由を見る。403/404 ならスペースに kinbot が追加されていない |

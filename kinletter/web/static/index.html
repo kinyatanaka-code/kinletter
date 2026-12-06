@@ -109,6 +109,15 @@
         <button class="btn danger" data-act="cancel" id="cancelBtn" style="grid-column:1/-1">いまの1通を中止</button>
       </div>
       <p class="hint">合図はロボットPCが次の区切り（数秒以内）で受け取ります。エラーで止まったときは、紙と機械を確かめてから「再開」。</p>
+
+      <h2 style="margin-top:22px">チャット通知（Google Chat）</h2>
+      <div class="notify-row">
+        <div>
+          <div id="notifyState" class="notify-state">—</div>
+          <div class="hint" id="notifyDetail"></div>
+        </div>
+        <button class="btn small" id="notifyTest">テスト送信</button>
+      </div>
     </div>
     <div class="card" id="manualCard">
       <h2>位置合わせ（ここからロボットを動かせます）</h2>

@@ -213,7 +213,8 @@ function dotClass(r) {
 
 async function refreshStatus() {
   try {
-    const { robot, counts } = await api("/api/robot-status");
+    const { robot, counts, notify } = await api("/api/robot-status");
+    renderNotify(notify);
     const text = robot.online ? robot.state + (robot.job ? `（No.${robot.job}）` : "") : "ロボットPC オフライン";
     $("robotDot").className = dotClass(robot);
     $("robotText").textContent = text;
@@ -233,6 +234,27 @@ function renderRobot(r) {
   renderCalib(r.calibration, r.calibration_at);
   setManualEnabled();
 }
+
+function renderNotify(n) {
+  if (!n) return;
+  const st = $("notifyState");
+  st.className = n.configured ? "notify-state" : "notify-state off";
+  st.textContent = n.configured ? `オン：${n.target}` : (n.problem || "未設定（DEPLOY.md の「チャット通知」）");
+  const parts = [];
+  if (n.configured) parts.push(`知らせること：${n.kinds.join("・")}`);
+  if (n.last_sent) parts.push(`最後に送った時刻 ${n.last_sent}`);
+  if (n.last_error) parts.push(`前回の失敗：${n.last_error}`);
+  $("notifyDetail").textContent = parts.join(" ／ ");
+  $("notifyTest").disabled = !n.configured;
+}
+
+$("notifyTest").addEventListener("click", async () => {
+  const b = $("notifyTest");
+  b.disabled = true;
+  try { await api("/api/notify/test", {}); toast("テストを送りました。Google Chat を確認してください"); }
+  catch (e) { toast(e.message); }
+  finally { b.disabled = false; refreshStatus(); }
+});
 
 function renderCalib(c, at) {
   $("calib").innerHTML = c ? `
