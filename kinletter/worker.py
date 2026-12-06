@@ -138,12 +138,12 @@ class Worker:
             # いまのペン位置＝便箋の書ける枠の左下。ここを原点(0,0)にし、枠の左下も (0,0) にする（幅・高さはそのまま）
             m.zero_xy()
             self._save_calibration(frame_x0=0.0, frame_y0=0.0)
-            return here("ここを原点（枠の左下）にしました")
+            return here("ここを左下（0, 0）にしました")
         if kind == "set_top_right":
             x, y = m.position()
             w, h = round(x - s.frame_x0, 2), round(y - s.frame_y0, 2)
             if w < 50 or h < 50:
-                raise RuntimeError(f"枠が小さすぎます（幅{w}mm・高さ{h}mm）。先に左下で「ここを原点にする」を押し、"
+                raise RuntimeError(f"枠が小さすぎます（幅{w}mm・高さ{h}mm）。先に紙の左下で「左下」を押し、"
                                    "そのあと右上の角へ動かしてください")
             self._save_calibration(frame_w=w, frame_h=h)
             return {"message": f"枠を登録しました（幅{w}mm・高さ{h}mm）", "x": round(x, 2), "y": round(y, 2)}

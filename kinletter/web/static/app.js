@@ -305,6 +305,7 @@ const r1 = (v) => Math.round(v * 100) / 100;
 function fillFrameForm(c, force = false) {
   if (!c) return;
   lastCalib = c;
+  $("trLabel").textContent = `X${r1(c.frame_x0 + c.frame_w)}・Y${r1(c.frame_y0 + c.frame_h)} へ`;
   const vals = { trX: r1(c.frame_x0 + c.frame_w), trY: r1(c.frame_y0 + c.frame_h), fDX: c.text_dx, fDY: c.text_dy };
   Object.entries(vals).forEach(([id, v]) => {
     const inp = $(id);

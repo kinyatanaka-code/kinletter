@@ -274,4 +274,4 @@ class GrblMachine:
 def _check_xy(x: float, y: float, s):
     if not (s.safe_x_min <= x <= s.safe_x_max and s.safe_y_min <= y <= s.safe_y_max):
         raise UnsafeProgram(f"行き先 X{x:.1f} Y{y:.1f} は可動域の外です。"
-                            "原点がずれているかもしれません。紙の左下で「ここを原点にする」を押してください")
+                            "原点がずれているかもしれません。ペン先を紙の左下に合わせて「左下」を押してください")

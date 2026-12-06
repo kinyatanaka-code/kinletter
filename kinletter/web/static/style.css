@@ -295,3 +295,30 @@ ol.setup .row .btn { flex: 1; }
   .job-id b { display: inline; font-size: 15px; }
   .job-side { justify-content: flex-start; }
 }
+
+/* 位置合わせ：左に矢印、右に 左下・右上・枠をなぞる */
+.align-grid { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: stretch; }
+.align-grid .jog { margin-bottom: 0; }
+.align-btns { display: grid; grid-auto-rows: 1fr; gap: 10px; }
+.abtn { display: grid; place-content: center; gap: 4px; text-align: center; padding: 12px 10px; border-radius: 12px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; font: inherit; }
+.abtn b { font-size: 17px; }
+.abtn small { font-size: 11px; color: var(--muted); }
+.abtn.primary { background: var(--ink); border-color: var(--ink); color: var(--sheet); }
+.abtn.primary small { color: inherit; opacity: .75; }
+.abtn:hover:not(:disabled) { border-color: var(--ink-2); }
+.abtn:disabled { opacity: .45; cursor: default; }
+.tr-form { display: grid; gap: 6px; }
+.align-card .more-body > .btn { justify-self: start; }
+.align-card .goto-row { justify-content: flex-start; border-top: 0; padding-top: 0; }
+@media (max-width: 480px) {
+  .align-grid { gap: 8px; }
+  .align-grid .jog { padding: 10px 8px; }
+  .align-grid .pad { grid-template-columns: 54px 54px 54px; grid-template-rows: 52px 52px 52px; }
+  .align-grid .steps-sel { flex-wrap: wrap; justify-content: center; max-width: 170px; }
+  .align-grid .steps-sel button { padding: 6px 9px; }
+  .align-grid .step-input input { width: 64px; }
+  .align-grid .pen-toggle { flex-direction: column; align-items: stretch; gap: 6px; width: 100%; }
+  .align-grid .pen-toggle .btn { box-sizing: border-box; width: auto; }
+  .align-grid .pen-now { text-align: center; }
+  .abtn b { font-size: 15px; }
+}
