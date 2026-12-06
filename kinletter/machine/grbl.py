@@ -223,14 +223,13 @@ class GrblMachine:
         return self._with_session(lambda ser, wco: self._wait_idle(ser, wco))
 
     def jog(self, dx: float, dy: float, s) -> tuple[float, float]:
-        """ペンを上げてから相対的に動かす（10mm未満は紙の少し上＝pen_up_z、それ以上は退避高さ）。
-        行き先が安全範囲の外なら動かさない。"""
+        """ペンを退避高さ（いちばん上）まで上げてから相対的に動かす。行き先が安全範囲の外なら動かさない。
+        （ポニーの位置合わせと同じ。書字中の上げ位置 pen_up_z だと紙をこすることがある）"""
         def go(ser, wco):
             x, y = self._wait_idle(ser, wco)
             tx, ty = x + dx, y + dy
             _check_xy(tx, ty, s)
-            z = s.pen_up_z if max(abs(dx), abs(dy)) < 10 else s.travel_z   # 遠くへは高く上げて紙をこすらない
-            self._stream(ser, [f"G90 G1 Z{z:.2f} F{s.pen_feed}", f"G4 P{s.dwell_up:.3f}",
+            self._stream(ser, [f"G90 G1 Z{s.travel_z:.2f} F{s.pen_feed}", f"G4 P{s.dwell_up:.3f}",
                                f"$J=G91 G21 X{dx:.3f} Y{dy:.3f} F{s.jog_feed}"])
             return self._wait_idle(ser, wco)
         return self._with_session(go)

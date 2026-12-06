@@ -162,3 +162,16 @@ def test_set_frame_by_typing(tmp_path, s):
         c = _run(q, w, "set_frame", **bad)
         assert c["status"] == "error" and word in c["result"]["message"], (bad, c["result"])
     assert json.loads((tmp_path / "calibration.json").read_text())["frame_w"] == 125.0   # 失敗したら前のまま
+
+
+def test_pen_up_goes_all_the_way_up(tmp_path, s, no_sleep):
+    """「ペンを上げる」と矢印での移動は、退避高さ（いちばん上）まで上げる。"""
+    m = FakeMachine()
+    q, w = _worker(tmp_path, s, m)
+    _run(q, w, "pen", to="down")
+    assert f"G1 Z{s.pen_down_z:.2f} F{s.pen_feed}" in m.programs[-1]
+    _run(q, w, "pen", to="up")
+    assert f"G1 Z{s.travel_z:.2f} F{s.pen_feed}" in m.programs[-1]
+    sim = GrblSim(mpos=(10.0, 10.0))
+    _grbl(sim).jog(1, 0, s)
+    assert f"G90 G1 Z{s.travel_z:.2f} F{s.pen_feed}" in sim.lines

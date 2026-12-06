@@ -125,10 +125,12 @@ class Worker:
             x, y = m.jog(dx, dy, s)
             return {"message": "動かしました", "x": round(x, 2), "y": round(y, 2)}
         if kind == "pen":
-            z = {"down": s.pen_down_z, "up": s.pen_up_z, "lift": s.travel_z}[args.get("to", "up")]
+            # 「上げる」は退避高さ（いちばん上）まで。書字中の上げ位置 pen_up_z は紙から数mmしか離れない
+            to = args.get("to", "up")
+            z = {"down": s.pen_down_z, "up": s.travel_z, "lift": s.travel_z, "hover": s.pen_up_z}[to]
             run_safely(m, ["G90", f"G1 Z{z:.2f} F{s.pen_feed}", f"G4 P{s.dwell_down:.3f}"], s, log=self.log)
             return here({"down": "ペンを下げました（動かすと自動で上がります）", "up": "ペンを上げました",
-                         "lift": "ペンを高く上げました"}[args.get("to", "up")])
+                         "lift": "ペンを上げました", "hover": "ペンを紙の少し上にしました"}[to])
         if kind == "set_origin":
             # いまのペン位置＝便箋の書ける枠の左下。ここを原点(0,0)にし、枠の左下も (0,0) にする（幅・高さはそのまま）
             m.zero_xy()
@@ -156,7 +158,7 @@ class Worker:
                 tx, ty = {"bottom_left": (s.frame_x0, s.frame_y0), "top_right": (s.frame_right, s.frame_top),
                           "park": (s.park_x, s.park_y)}[target]
             run_safely(m, ["G21", "G90", f"G1 Z{s.travel_z:.2f} F{s.pen_feed}", f"G4 P{s.dwell_up:.3f}",
-                           f"G0 X{tx:.2f} Y{ty:.2f}", f"G1 Z{s.pen_up_z:.2f} F{s.pen_feed}"], s, log=self.log)
+                           f"G0 X{tx:.2f} Y{ty:.2f}"], s, log=self.log)
             return here({"bottom_left": "枠の左下へ動かしました", "top_right": "枠の右上へ動かしました",
                          "park": "書き終わりの位置へ戻しました",
                          "xy": f"X{tx:g} Y{ty:g} へ動かしました"}[target])
