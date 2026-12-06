@@ -127,7 +127,7 @@ class Worker:
         if kind == "pen":
             z = {"down": s.pen_down_z, "up": s.pen_up_z, "lift": s.travel_z}[args.get("to", "up")]
             run_safely(m, ["G90", f"G1 Z{z:.2f} F{s.pen_feed}", f"G4 P{s.dwell_down:.3f}"], s, log=self.log)
-            return here({"down": "ペンを下ろしました", "up": "ペンを上げました",
+            return here({"down": "ペンを下げました（動かすと自動で上がります）", "up": "ペンを上げました",
                          "lift": "ペンを高く上げました"}[args.get("to", "up")])
         if kind == "set_origin":
             # いまのペン位置＝便箋の書ける枠の左下。ここを原点(0,0)にし、枠の左下も (0,0) にする（幅・高さはそのまま）

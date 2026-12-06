@@ -326,7 +326,7 @@ let robotNow = { online: false, state: "" };
 let manualBusy = false;
 let step = 5;
 const MANUAL_MSG = {
-  position: "位置を読んでいます…", jog: "動かしています…", pen: "ペンを動かしています…",
+  position: "位置を読んでいます…", jog: "動かしています…", pen: "ペンを上げ下げしています…",
   set_origin: "原点を合わせています…", set_top_right: "枠を登録しています…", set_frame: "枠の数字を保存しています…",
   goto: "動かしています…", frame: "枠をなぞっています（20秒ほど）…",
 };
@@ -341,6 +341,18 @@ function setManualEnabled() {
   if (!robotNow.online) $("manualHint").textContent = "ロボットPCで START.bat worker を起動すると動かせます。";
   else if (robotNow.state === "書き込み中") $("manualHint").textContent = "書いている最中は動かせません。";
   else $("manualHint").textContent = "PC ではキーボードの矢印キーでも動かせます。";
+}
+
+// ペンがいま上か下か（ペンを下げたあと、動かすと自動で上がる）
+function showPen(kind, args) {
+  const el = $("penNow");
+  if (kind === "pen") {
+    const down = args.to === "down";
+    el.textContent = down ? "下（紙に着いています）" : "上";
+    el.className = down ? "down" : "";
+  } else if (["jog", "goto", "frame"].includes(kind)) {
+    el.textContent = "上"; el.className = "";
+  }
 }
 
 function showPos(r) {
@@ -375,6 +387,7 @@ async function manual(kind, args = {}) {
       if (r.status === "done" || r.status === "error" || r.status === "expired") {
         if (r.status === "expired") throw new Error("ロボットPCが受け取りませんでした。もう一度押してください");
         showPos(r.result);
+        if (r.status === "done") showPen(kind, args);
         msg.className = r.status === "done" ? "msg ok" : "msg ng";
         msg.textContent = r.result.message || (r.status === "done" ? "できました" : "できませんでした");
         if (r.result.calibration) renderCalib(r.result.calibration, "いま");

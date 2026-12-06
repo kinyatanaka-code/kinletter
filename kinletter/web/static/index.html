@@ -88,6 +88,11 @@
               <button class="padbtn right" data-jog="1,0" aria-label="右へ">▶</button>
               <button class="padbtn down" data-jog="0,-1" aria-label="下へ">▼</button>
             </div>
+            <div class="pen-toggle">
+              <span class="pen-now">ペン：<b id="penNow">—</b></span>
+              <button class="btn small" data-m="pen" data-to="down">ペンを下げる</button>
+              <button class="btn small" data-m="pen" data-to="up">ペンを上げる</button>
+            </div>
             <form class="goto-row" id="gotoForm">
               <span class="goto-label">座標を入れて動かす</span>
               <label>X<input id="gotoX" type="number" step="any" inputmode="decimal" placeholder="0"></label>
@@ -121,8 +126,6 @@
               <button class="btn wide" data-m="set_top_right">ここを枠の右上にする</button>
               <p class="hint">はじめてと、便箋の種類を変えたときだけ。矢印で枠の右上の角へ動かしてから押します。</p>
               <div class="pen-row">
-                <button class="btn small" data-m="pen" data-to="down">ペンを下ろす（点を打つ）</button>
-                <button class="btn small" data-m="pen" data-to="up">ペンを上げる</button>
                 <button class="btn small" data-m="goto" data-to="bottom_left">左下へ</button>
                 <button class="btn small" data-m="goto" data-to="top_right">右上へ</button>
               </div>
