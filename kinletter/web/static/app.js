@@ -263,16 +263,20 @@ function renderRobot(r) {
   setManualEnabled();
 }
 
-// ロボットPCの版と画面の版を見比べる（違えば、ロボットPCが古い版のまま）
+// ロボットPCの版と画面の版を見比べる（違えば、ロボットPCが古い版のまま＝画面で直したことが効かない）
 function renderVersion(r, serverV) {
   const rv = r.version || "";
   const el = $("versionLine");
-  if (!r.online || !rv) { el.textContent = serverV ? `画面の版 ${serverV}` : ""; el.className = "hint"; return; }
-  const old = serverV && rv !== serverV;
-  el.textContent = old ? `ロボットPCが古い版です（ロボットPC ${rv} ／ 画面 ${serverV}）。「更新・再起動」を押してください`
+  const banner = $("oldBanner");
+  if (!r.online) { el.textContent = serverV ? `画面の版 ${serverV}` : ""; el.className = "hint"; banner.hidden = true; return; }
+  const old = !rv || (serverV && rv !== serverV);      // 版を送ってこないのは、さらに古い版
+  el.textContent = old ? `ロボットPCが古い版です（ロボットPC ${rv || "不明"} ／ 画面 ${serverV || "—"}）`
                        : `ロボットPCは最新版です（${rv}）`;
   el.className = old ? "hint warn-text" : "hint";
-  if (old) $("settingsBox").open = true;
+  banner.hidden = !old;
+  banner.innerHTML = old ? `ロボットPCが古い版のまま動いています（画面で直したことが効きません）
+    <small>「設定」→「更新・再起動」を2回押してください。1分たっても消えなければ、ロボットPCで worker の黒い画面を閉じて
+    INSTALL_AUTOSTART.bat をダブルクリックしてください。</small>` : "";
 }
 
 function renderNotify(n) {
