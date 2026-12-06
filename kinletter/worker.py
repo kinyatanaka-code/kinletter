@@ -163,9 +163,17 @@ class Worker:
                           "park": (s.park_x, s.park_y)}[target]
             run_safely(m, ["G21", "G90", f"G1 Z{s.travel_z:.2f} F{s.pen_feed}", f"G4 P{s.dwell_up:.3f}",
                            f"G0 X{tx:.2f} Y{ty:.2f}"], s, log=self.log)
-            return here({"bottom_left": "枠の左下へ動かしました", "top_right": "枠の右上へ動かしました",
-                         "park": "書き終わりの位置へ戻しました",
-                         "xy": f"X{tx:g} Y{ty:g} へ動かしました"}[target])
+            msg = {"bottom_left": "枠の左下へ動かしました", "top_right": "枠の右上へ動かしました",
+                   "park": "書き終わりの位置へ戻しました", "xy": f"X{tx:g} Y{ty:g} へ動かしました"}[target]
+            # 行き先に着いたか確かめる。ずれて止まったら（このロボットは Y が約39mm 手前で止まることがある）、
+            # 矢印と同じ相対移動で残りを動かす。相対移動は座標のずれの影響を受けない。
+            if hasattr(m, "jog"):
+                x, y = m.position()
+                if abs(x - tx) > 0.3 or abs(y - ty) > 0.3:
+                    self.log(f"  行き先 X{tx:.2f} Y{ty:.2f} に対して X{x:.2f} Y{y:.2f} で止まった。差を相対移動で足す")
+                    m.jog(round(tx - x, 3), round(ty - y, 3), s)
+                    msg += f"（いったん X{x:.1f} Y{y:.1f} で止まったので、残り X{tx - x:+.1f} Y{ty - y:+.1f}mm を足しました）"
+            return here(msg)
         if kind == "frame":
             run_safely(m, frame_program(s), s, log=self.log)
             return here("枠をなぞりました")

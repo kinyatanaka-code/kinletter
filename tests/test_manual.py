@@ -234,3 +234,19 @@ def test_set_travel_speed_and_tilt(tmp_path, s):
         w._command("set_frame", {"travel_feed": "50"})
     with pytest.raises(RuntimeError, match="傾き"):
         w._command("set_frame", {"skew_comp": "2"})
+
+
+class ShortMachine(FakeMachine):
+    """絶対座標の移動で Y が 39.4mm 手前に止まるロボット（実機で起きた症状）。相対移動は正しい。"""
+    def run(self, program):
+        super().run(program)
+        if any(l.startswith("G0 ") for l in program):
+            self.mpos[1] -= 39.4
+
+
+def test_goto_fixes_short_stop(tmp_path, s):
+    m = ShortMachine()
+    q, w = _worker(tmp_path, s, m)
+    r = w._command("goto", {"to": "xy", "x": 131, "y": 170})
+    assert (r["x"], r["y"]) == pytest.approx((131.0, 170.0))
+    assert "足しました" in r["message"]
