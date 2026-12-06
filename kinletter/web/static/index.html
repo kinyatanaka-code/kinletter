@@ -130,6 +130,11 @@
           <button class="padbtn down" data-jog="0,-1" aria-label="下へ">▼</button>
           <div class="pad-mid">便箋の<br>向き</div>
         </div>
+        <form class="goto-row" id="gotoForm">
+          <label>X<input id="gotoX" type="number" step="0.1" inputmode="decimal" placeholder="0"></label>
+          <label>Y<input id="gotoY" type="number" step="0.1" inputmode="decimal" placeholder="0"></label>
+          <button class="btn small primary" type="submit" id="gotoBtn">この座標へ動かす</button>
+        </form>
         <div class="pen-row">
           <button class="btn small" data-m="pen" data-to="down">ペンを下ろす（点で確かめる）</button>
           <button class="btn small" data-m="pen" data-to="up">ペンを上げる</button>

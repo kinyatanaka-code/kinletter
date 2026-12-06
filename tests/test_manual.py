@@ -131,3 +131,18 @@ def test_old_commands_are_dropped(tmp_path, s):
         c.execute("UPDATE commands SET created=? WHERE id=?", (time.time() - 60, cid))
     assert not w.do_commands()
     assert q.get_command(cid)["status"] == "expired"
+
+
+def test_goto_typed_coordinates(tmp_path, s):
+    """画面で打ち込んだ座標へ動く。可動域の外や数字でないものは動かさない。"""
+    m = FakeMachine()
+    q, w = _worker(tmp_path, s, m)
+    c = _run(q, w, "goto", to="xy", x=42.5, y=100)
+    assert c["status"] == "done" and (c["result"]["x"], c["result"]["y"]) == (42.5, 100.0)
+    assert "X42.5 Y100" in c["result"]["message"]
+    n = len(m.programs)
+    c = _run(q, w, "goto", to="xy", x=999, y=0)
+    assert c["status"] == "error" and len(m.programs) == n           # 範囲の外なら何も送らない
+    assert "動ける範囲の外" in c["result"]["message"]
+    c = _run(q, w, "goto", to="xy", x="あ", y=0)
+    assert c["status"] == "error" and "数字" in c["result"]["message"]

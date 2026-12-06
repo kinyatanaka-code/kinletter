@@ -259,15 +259,29 @@ function manualAllowed() {
 
 function setManualEnabled() {
   const ok = manualAllowed() && !manualBusy;
-  document.querySelectorAll("#manualCard button").forEach((b) => (b.disabled = !ok));
+  document.querySelectorAll("#manualCard button, #manualCard input").forEach((b) => (b.disabled = !ok));
   if (!robotNow.online) $("manualHint").textContent = "ロボットPCで START.bat worker を起動すると動かせます。";
   else if (robotNow.state === "書き込み中") $("manualHint").textContent = "書いている最中は動かせません。";
   else $("manualHint").textContent = "PC ではキーボードの矢印キーでも動かせます。";
 }
 
 function showPos(r) {
-  if (r && typeof r.x === "number") { $("posX").textContent = r.x.toFixed(1); $("posY").textContent = r.y.toFixed(1); }
+  if (r && typeof r.x === "number") {
+    $("posX").textContent = r.x.toFixed(1); $("posY").textContent = r.y.toFixed(1);
+    // 打ち込み欄が空なら、いまの位置を入れておく（そこから数字を少し変えて動かせる）
+    if ($("gotoX").value === "" && $("gotoY").value === "") { $("gotoX").value = r.x.toFixed(1); $("gotoY").value = r.y.toFixed(1); }
+  }
 }
+
+$("gotoForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const x = $("gotoX").value.trim(), y = $("gotoY").value.trim();
+  if (x === "" || y === "" || isNaN(Number(x)) || isNaN(Number(y))) {
+    $("manualMsg").className = "msg ng"; $("manualMsg").textContent = "X と Y を数字で入れてください";
+    return;
+  }
+  manual("goto", { to: "xy", x: Number(x), y: Number(y) });
+});
 
 async function manual(kind, args = {}) {
   if (manualBusy || !manualAllowed()) return;

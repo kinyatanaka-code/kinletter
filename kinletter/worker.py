@@ -140,12 +140,22 @@ class Worker:
             return {"message": f"枠を登録しました（幅{w}mm・高さ{h}mm）", "x": round(x, 2), "y": round(y, 2)}
         if kind == "goto":
             target = args.get("to", "bottom_left")
-            tx, ty = {"bottom_left": (s.frame_x0, s.frame_y0), "top_right": (s.frame_right, s.frame_top),
-                      "park": (s.park_x, s.park_y)}[target]
+            if target == "xy":                      # 画面で打ち込んだ座標へ
+                try:
+                    tx, ty = float(args["x"]), float(args["y"])
+                except (KeyError, TypeError, ValueError):
+                    raise RuntimeError("X と Y を数字で入れてください")
+                if not (s.safe_x_min <= tx <= s.safe_x_max and s.safe_y_min <= ty <= s.safe_y_max):
+                    raise RuntimeError(f"X{tx:g} Y{ty:g} は動ける範囲の外です"
+                                       f"（X は {s.safe_x_min:g}〜{s.safe_x_max:g}、Y は {s.safe_y_min:g}〜{s.safe_y_max:g}）")
+            else:
+                tx, ty = {"bottom_left": (s.frame_x0, s.frame_y0), "top_right": (s.frame_right, s.frame_top),
+                          "park": (s.park_x, s.park_y)}[target]
             run_safely(m, ["G21", "G90", f"G1 Z{s.travel_z:.2f} F{s.pen_feed}", f"G4 P{s.dwell_up:.3f}",
                            f"G0 X{tx:.2f} Y{ty:.2f}", f"G1 Z{s.pen_up_z:.2f} F{s.pen_feed}"], s, log=self.log)
             return here({"bottom_left": "枠の左下へ動かしました", "top_right": "枠の右上へ動かしました",
-                         "park": "書き終わりの位置へ戻しました"}[target])
+                         "park": "書き終わりの位置へ戻しました",
+                         "xy": f"X{tx:g} Y{ty:g} へ動かしました"}[target])
         if kind == "frame":
             run_safely(m, frame_program(s), s, log=self.log)
             return here("枠をなぞりました")

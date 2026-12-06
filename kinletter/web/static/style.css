@@ -152,6 +152,7 @@ h2 { font-size: 15px; margin: 0 0 14px; }
 
 /* ── 位置合わせ ── */
 .pos-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.pos-row .btn { white-space: nowrap; }
 .pos { display: flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }
 .pos span { color: var(--muted); font-size: 13px; }
 .pos b { font-size: 22px; min-width: 72px; }
@@ -167,6 +168,10 @@ h2 { font-size: 15px; margin: 0 0 14px; }
 .padbtn:disabled, .steps-sel button:disabled { opacity: .45; cursor: default; }
 .pad .up { grid-area: 1 / 2; } .pad .left { grid-area: 2 / 1; } .pad .right { grid-area: 2 / 3; } .pad .down { grid-area: 3 / 2; }
 .pad-mid { grid-area: 2 / 2; display: grid; place-items: center; text-align: center; font-size: 11px; color: var(--muted); line-height: 1.3; }
+.goto-row { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.goto-row label { margin: 0; font-size: 12px; display: flex; align-items: center; gap: 6px; }
+.goto-row input { width: 96px; margin: 0; padding: 7px 10px; font-variant-numeric: tabular-nums; }
+.goto-row input:disabled { opacity: .5; }
 .pen-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 ol.setup { padding-left: 1.2em; margin: 16px 0 0; display: grid; gap: 14px; font-size: 14px; color: var(--ink-2); line-height: 1.7; }
 ol.setup .btn.wide { margin-top: 8px; }
