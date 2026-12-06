@@ -23,7 +23,7 @@ ACTIONS = (PAUSE, RESUME, CANCEL, NEXT, RESTART)
 RESTART_EXIT_CODE = 10      # worker がこの番号で終わったら、START.bat が git pull して起動し直す
 
 # 画面からの手動操作（ロボットが書いていないときだけ実行。古い指示は捨てる）
-COMMANDS = ("position", "jog", "pen", "set_origin", "set_top_right", "goto", "frame")
+COMMANDS = ("position", "jog", "pen", "set_origin", "set_top_right", "goto", "frame", "set_frame")
 COMMAND_MAX_AGE = 20.0     # 秒。これより前に押されたボタンは実行しない（つながった瞬間に急に動かないように）
 
 

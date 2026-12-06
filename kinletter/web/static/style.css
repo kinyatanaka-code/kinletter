@@ -206,9 +206,18 @@ h2 { font-size: 15px; margin: 0 0 14px; }
 .padbtn:disabled, .steps-sel button:disabled { opacity: .45; cursor: default; }
 .pad .up { grid-area: 1 / 2; } .pad .left { grid-area: 2 / 1; } .pad .right { grid-area: 2 / 3; } .pad .down { grid-area: 3 / 2; }
 .pad-mid { grid-area: 2 / 2; display: grid; place-items: center; text-align: center; font-size: 11px; color: var(--muted); line-height: 1.3; }
-.goto-row { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.goto-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; padding-top: 4px; border-top: 1px dashed var(--line); width: 100%; padding-top: 12px; }
+.goto-label { font-size: 12px; color: var(--ink-2); font-weight: 600; flex-basis: 100%; text-align: center; }
+.frame-form { margin-top: 16px; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: #fff; }
+.frame-title { font-size: 13px; font-weight: 700; margin-bottom: 10px; display: flex; flex-direction: column; gap: 2px; }
+.frame-title .hint { margin: 0; font-weight: 400; }
+.frame-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.frame-grid label { margin: 0; font-size: 12px; }
+.frame-grid input { margin-top: 4px; padding: 8px 10px; font-variant-numeric: tabular-nums; }
+.frame-grid input.dirty { border-color: var(--warn); background: #fffaf0; }
+.frame-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .goto-row label { margin: 0; font-size: 12px; display: flex; align-items: center; gap: 6px; }
-.goto-row input { width: 96px; margin: 0; padding: 7px 10px; font-variant-numeric: tabular-nums; }
+.goto-row input { width: 76px; margin: 0; padding: 7px 10px; font-variant-numeric: tabular-nums; }
 .goto-row input:disabled { opacity: .5; }
 .pen-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 ol.setup { padding-left: 1.2em; margin: 16px 0 0; display: grid; gap: 14px; font-size: 14px; color: var(--ink-2); line-height: 1.7; }

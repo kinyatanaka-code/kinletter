@@ -146,3 +146,19 @@ def test_goto_typed_coordinates(tmp_path, s):
     assert "動ける範囲の外" in c["result"]["message"]
     c = _run(q, w, "goto", to="xy", x="あ", y=0)
     assert c["status"] == "error" and "数字" in c["result"]["message"]
+
+
+def test_set_frame_by_typing(tmp_path, s):
+    """枠の数字を打ち込んで保存できる（ロボットは動かない）。おかしな値は保存しない。"""
+    m = FakeMachine()
+    q, w = _worker(tmp_path, s, m)
+    c = _run(q, w, "set_frame", frame_x0="1.5", frame_y0=-2, frame_w=125, frame_h=182.5, text_dx=0.5, text_dy="")
+    assert c["status"] == "done", c["result"]
+    saved = json.loads((tmp_path / "calibration.json").read_text())
+    assert (saved["frame_x0"], saved["frame_y0"], saved["frame_w"], saved["frame_h"], saved["text_dx"]) == (1.5, -2.0, 125.0, 182.5, 0.5)
+    assert m.programs == []                                          # 動かしていない
+    for bad, word in ((dict(frame_w=10), "幅は"), (dict(frame_x0="あ"), "数字"), (dict(frame_y0=150, frame_h=180), "動ける範囲"),
+                      (dict(text_dy=30), "ずれ")):
+        c = _run(q, w, "set_frame", **bad)
+        assert c["status"] == "error" and word in c["result"]["message"], (bad, c["result"])
+    assert json.loads((tmp_path / "calibration.json").read_text())["frame_w"] == 125.0   # 失敗したら前のまま

@@ -66,7 +66,7 @@
             <textarea id="layout" class="mono" rows="10"></textarea>
             <p class="hint">1行＝便箋の1列（右から）。行頭の全角スペース＝字下げ、空行＝1列あける、行頭の「＞」＝下揃え</p>
             <div class="row" style="align-items:end;margin-top:10px">
-              <label style="margin:0">文字の高さ(mm)<input id="h" type="number" step="0.1" placeholder="自動"></label>
+              <label style="margin:0">文字の高さ(mm)<input id="h" type="number" step="any" placeholder="自動"></label>
               <button class="btn small" id="fillLayout" type="button">自動の改行を入れ直す</button>
             </div>
           </div>
@@ -93,21 +93,38 @@
               <button class="padbtn right" data-jog="1,0" aria-label="右へ">▶</button>
               <button class="padbtn down" data-jog="0,-1" aria-label="下へ">▼</button>
             </div>
+            <form class="goto-row" id="gotoForm">
+              <span class="goto-label">座標を入れて動かす</span>
+              <label>X<input id="gotoX" type="number" step="any" inputmode="decimal" placeholder="0"></label>
+              <label>Y<input id="gotoY" type="number" step="any" inputmode="decimal" placeholder="0"></label>
+              <button class="btn small" type="submit" id="gotoBtn">動かす</button>
+            </form>
           </div>
           <button class="btn primary wide big" data-m="set_origin">ここを紙の左下にする</button>
           <button class="btn wide" data-m="frame" style="margin-top:8px">枠をなぞって確かめる</button>
           <div class="msg" id="manualMsg"></div>
+
+          <form class="frame-form" id="frameForm">
+            <div class="frame-title">枠の数字（mm）<span class="hint">ロボットは動きません。保存すると仕上がりにもすぐ反映されます</span></div>
+            <div class="frame-grid">
+              <label>左下 X<input id="fX0" data-k="frame_x0" type="number" step="any" inputmode="decimal"></label>
+              <label>左下 Y<input id="fY0" data-k="frame_y0" type="number" step="any" inputmode="decimal"></label>
+              <label>幅<input id="fW" data-k="frame_w" type="number" step="any" inputmode="decimal"></label>
+              <label>高さ<input id="fH" data-k="frame_h" type="number" step="any" inputmode="decimal"></label>
+              <label>文字のずれ 左右<input id="fDX" data-k="text_dx" type="number" step="any" inputmode="decimal" placeholder="0"></label>
+              <label>文字のずれ 上下<input id="fDY" data-k="text_dy" type="number" step="any" inputmode="decimal" placeholder="0"></label>
+            </div>
+            <div class="frame-actions">
+              <button class="btn small" type="button" id="frameReset">元に戻す</button>
+              <button class="btn small primary" type="submit" id="frameSave">この数字で保存</button>
+            </div>
+          </form>
 
           <details class="more" style="margin-top:14px">
             <summary>もっと細かく（はじめて・便箋を変えたとき）</summary>
             <div class="more-body">
               <button class="btn wide" data-m="set_top_right">ここを枠の右上にする</button>
               <p class="hint">はじめてと、便箋の種類を変えたときだけ。矢印で枠の右上の角へ動かしてから押します。</p>
-              <form class="goto-row" id="gotoForm">
-                <label>X<input id="gotoX" type="number" step="0.1" inputmode="decimal" placeholder="0"></label>
-                <label>Y<input id="gotoY" type="number" step="0.1" inputmode="decimal" placeholder="0"></label>
-                <button class="btn small" type="submit" id="gotoBtn">この座標へ動かす</button>
-              </form>
               <div class="pen-row">
                 <button class="btn small" data-m="pen" data-to="down">ペンを下ろす（点を打つ）</button>
                 <button class="btn small" data-m="pen" data-to="up">ペンを上げる</button>

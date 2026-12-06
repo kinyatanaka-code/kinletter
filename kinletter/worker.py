@@ -163,7 +163,37 @@ class Worker:
         if kind == "frame":
             run_safely(m, frame_program(s), s, log=self.log)
             return here("枠をなぞりました")
+        if kind == "set_frame":
+            return self._set_frame(args)
         raise RuntimeError(f"知らない操作: {kind}")
+
+    FRAME_KEYS = {"frame_x0": "枠の左下X", "frame_y0": "枠の左下Y", "frame_w": "幅", "frame_h": "高さ",
+                  "text_dx": "文字のずれ（左右）", "text_dy": "文字のずれ（上下）"}
+
+    def _set_frame(self, args: dict) -> dict:
+        """画面で打ち込んだ枠の数字を保存する（ロボットは動かさない）。おかしな値は保存しない。"""
+        from dataclasses import replace as _replace
+        changes = {}
+        for k, label in self.FRAME_KEYS.items():
+            if k in args and str(args[k]).strip() != "":
+                try:
+                    changes[k] = round(float(args[k]), 2)
+                except (TypeError, ValueError):
+                    raise RuntimeError(f"{label} は数字で入れてください")
+        if not changes:
+            raise RuntimeError("変える数字がありません")
+        new = _replace(self.s, **changes)
+        if not (30 <= new.frame_w <= 220 and 30 <= new.frame_h <= 300):
+            raise RuntimeError(f"幅は30〜220mm、高さは30〜300mmで入れてください（いま 幅{new.frame_w}・高さ{new.frame_h}）")
+        if abs(new.text_dx) > 20 or abs(new.text_dy) > 20:
+            raise RuntimeError("文字のずれは ±20mm までにしてください")
+        lifted = new.frame_top + new.skew_comp * new.frame_w     # 傾き補正でいちばん持ち上がる左上
+        if not (new.safe_x_min <= new.frame_x0 and new.frame_right <= new.safe_x_max
+                and new.safe_y_min <= new.frame_y0 and lifted <= new.safe_y_max):
+            raise RuntimeError(f"この枠だとロボットの動ける範囲を出ます（X {new.safe_x_min:g}〜{new.safe_x_max:g}、"
+                               f"Y {new.safe_y_min:g}〜{new.safe_y_max:g}）。数字を見直してください")
+        self._save_calibration(**changes)
+        return {"message": "枠の数字を保存しました（" + "、".join(f"{self.FRAME_KEYS[k]} {v:g}" for k, v in changes.items()) + "）"}
 
     # ── 1周 ──
     def step(self) -> bool:

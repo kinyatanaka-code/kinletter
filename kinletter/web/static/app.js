@@ -276,7 +276,37 @@ $("notifyTest").addEventListener("click", async () => {
   finally { b.disabled = false; refreshStatus(); }
 });
 
+// ── 枠の数字（打ち込み）：届いた校正値を欄に入れる。打ちかけの欄は上書きしない
+let lastCalib = null;
+function fillFrameForm(c, force = false) {
+  if (!c) return;
+  lastCalib = c;
+  document.querySelectorAll("#frameForm [data-k]").forEach((inp) => {
+    if (!force && inp.classList.contains("dirty")) return;
+    inp.value = c[inp.dataset.k] ?? "";
+    inp.classList.remove("dirty");
+  });
+}
+document.querySelectorAll("#frameForm [data-k]").forEach((inp) =>
+  inp.addEventListener("input", () => inp.classList.toggle("dirty", !lastCalib || String(lastCalib[inp.dataset.k]) !== inp.value)));
+$("frameReset").addEventListener("click", () => fillFrameForm(lastCalib, true));
+$("frameForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const args = {};
+  document.querySelectorAll("#frameForm .dirty").forEach((inp) => { if (inp.value.trim() !== "") args[inp.dataset.k] = inp.value.trim(); });
+  if (!Object.keys(args).length) {
+    $("manualMsg").className = "msg"; $("manualMsg").textContent = "変えた数字がありません";
+    return;
+  }
+  await manual("set_frame", args);
+  if ($("manualMsg").classList.contains("ok")) {
+    document.querySelectorAll("#frameForm [data-k]").forEach((inp) => inp.classList.remove("dirty"));
+    schedulePreview();                 // 新しい枠で仕上がりを描き直す
+  }
+});
+
 function renderCalib(c, at) {
+  fillFrameForm(c);
   $("calib").innerHTML = c ? `
     <dt>枠</dt><dd>左下 (${c.frame_x0}, ${c.frame_y0}) ・ 幅${c.frame_w} × 高さ${c.frame_h}mm</dd>
     <dt>罫線</dt><dd>${c.rule_pitch}mm</dd>
@@ -290,7 +320,7 @@ let manualBusy = false;
 let step = 5;
 const MANUAL_MSG = {
   position: "位置を読んでいます…", jog: "動かしています…", pen: "ペンを動かしています…",
-  set_origin: "原点を合わせています…", set_top_right: "枠を登録しています…",
+  set_origin: "原点を合わせています…", set_top_right: "枠を登録しています…", set_frame: "枠の数字を保存しています…",
   goto: "動かしています…", frame: "枠をなぞっています（20秒ほど）…",
 };
 
