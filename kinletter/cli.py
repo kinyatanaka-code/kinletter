@@ -107,10 +107,6 @@ def cmd_check(a, s: Settings):
             line(True, "操作画面との接続", f"つながりました（いまの状態: {st.get('state', '')}）")
         except Exception as e:
             line(False, "操作画面との接続", str(e))
-    if s.queue == "http":
-        from .jobs.http import HttpQueue, robot_token
-        from .settings import ROOT
-        return HttpQueue(s.server_url, robot_token(ROOT))
     if s.queue == "sheets":
         line(s.path(s.sheets_key).exists(), "サービスアカウント鍵", str(s.sheets_key))
     import os
